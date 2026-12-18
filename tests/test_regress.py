@@ -124,8 +124,12 @@ class McpServerTest(unittest.TestCase):
         cli = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "gate",
                               "--folder", str(DEMO / "corpus-v2"), "--fast"],
                              cwd=ROOT, capture_output=True, text=True)
+        def stable(text: str) -> list[str]:
+            # the latency line is the one number that moves between two runs by design
+            return [ln for ln in text.strip().splitlines() if "latency  median" not in ln]
+
         body = out.split("\n\n", 1)[1]
-        self.assertEqual(body.strip(), cli.stdout.strip())
+        self.assertEqual(stable(body), stable(cli.stdout))
 
 
 class AnswersVerbTest(unittest.TestCase):

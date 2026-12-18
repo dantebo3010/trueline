@@ -1,5 +1,10 @@
 # verbatim
 
+[![test](https://github.com/phanindrasai27/verbatim/actions/workflows/test.yml/badge.svg)](https://github.com/phanindrasai27/verbatim/actions/workflows/test.yml)
+[![retrieval gate](https://github.com/phanindrasai27/verbatim/actions/workflows/retrieval-gate.yml/badge.svg)](https://github.com/phanindrasai27/verbatim/actions/workflows/retrieval-gate.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://github.com/phanindrasai27/verbatim/blob/main/pyproject.toml)
+[![no dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)](https://github.com/phanindrasai27/verbatim/blob/main/pyproject.toml)
+
 You change a chunker, re-import a folder, or add a week of meeting notes, and search gets quietly worse. No error, no failing test, nothing in the logs. The first you hear about it is someone who could not find a note they know exists.
 
 **verbatim answers "did my last change make retrieval worse", not "how good is my retrieval".** It records a baseline of the questions your corpus can answer, re-runs the same questions on every change, and exits 1 with the cause and the fix when one stops working. No key, no model, no network.

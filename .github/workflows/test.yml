@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
-        run: pip install .
+        run: pip install ".[mcp]"     # so the MCP tests run rather than skip
       - name: Test suite
         run: python -m unittest discover -s tests -p "test_*.py"
       - name: The demo gate passes on the corpus it was built from, and fails on the one that moved

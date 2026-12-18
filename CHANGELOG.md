@@ -44,6 +44,30 @@ An IVF approximate index for the dense arms was built and measured, and not ship
 minutes. It would have bought a fraction of a second and added recall risk to the number
 the tool exists to measure.
 
+### An MCP server, so an agent can gate its own change
+The four verbs are MCP tools over stdio (`pip install 'verbatim-gate[mcp]'`, `verbatim-mcp`),
+each running the CLI as a subprocess so there is one code path and the MCP answer is the CLI
+answer. A test asserts that equality. The worked run in `docs/mcp.md` is
+`python -m tools.mcp_demo`: gate fails on the moved corpus, explain names the mechanism and
+the fix.
+
+### The verdict as a file
+`gate --report` writes the same run as a dark HTML page (one file, no scripts, no external
+assets) or a Markdown pull request comment, chosen by extension. The action takes the same
+path through a `report:` input, and `docs/ci-report.md` has the workflow that posts the
+comment and keeps the page as an artifact.
+
+### Gate your own retriever
+`--retriever module:factory` gates any object with `search(query, k)`, with adapters for
+LangChain and LlamaIndex that import neither. Swapping the retriever is reported as a change
+of instrument and fails, because a drop against a different retriever is not a regression.
+
+### Answer quality, opt-in and separate
+`verbatim answers` reports, with no model, how many questions were answered rather than
+refused, how many cited the note the answer came from, and how many contained the expected
+answer verbatim. `--judge` adds a model and refuses to run without `VERBATIM_LLM_URL`. The
+gate never calls it.
+
 ### Corpus and packaging
 `tools/make_wide.py` builds a large, easy, synthetic corpus from a stated model with a
 fixed seed, and `tools/show_gap.py` reproduces the paired-test measurement on it.
