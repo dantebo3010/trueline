@@ -15,13 +15,13 @@ at p=0.016. On the demo and fixture corpora the aggregate is the guard that fire
 ### Question sets scale with the corpus
 The families were capped at 8, 8, 6, 8, so no corpus produced more than about 28
 questions. The per-family caps are no longer a hard ceiling of 30: they scale with the document
-count, up to 1,000 questions. The demo corpus now yields 25 questions rather than 28, because the recency family stopped asking about words the corpus does not use as nouns; the fixture corpus is unchanged at 17, and both split digests are recorded in the README
-included; a 466-note vault goes from 21 questions to 97 (78 dev).
+count, up to 1,000 questions. The demo corpus now yields 25 questions rather than 28, because the recency family stopped asking about words the corpus does not use as nouns; the fixture corpus is unchanged at 17
+included; the 4,000-document corpus built by `tools.make_wide` yields 264 questions (205 dev, 59 sealed).
 
 ### Dense arms are the default when the machine can run them
 `gate` gates every arm the machine can run (lexical, dense, hybrid with fastembed
 installed) and prints which it chose. `--fast` forces lexical, `--full` forces dense.
-Embeddings are cached by content hash in `.trueline/embeddings.json`: a 466-note vault
+Embeddings are cached by content hash in `.trueline/embeddings.json`: a 4,000-document corpus
 went from 49.6s to 24.9s cold and 0.86s warm, the demo corpus from 3.66s to 2.06s cold and
 0.97s warm.
 
