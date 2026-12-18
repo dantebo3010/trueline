@@ -1,17 +1,16 @@
-"""The seven retrieval interfaces, behind one interface.
+"""The retrieval arms that ship, behind one interface.
 
-Every arm takes (query, k, as_of) and returns [(doc_id, score)], so the eval
-harness never needs to know which arm it is talking to. That is what makes the
-comparison honest: same corpus, same questions, same k, same answer model.
+Every arm takes (query, k) and returns [(doc_id, score)], so the gate never needs to know
+which arm it is talking to. Same corpus, same questions, same k: that is what makes the
+comparison honest.
 
 Arms:
-  A full_context     every document, no ranking (the baseline people forget)
-  B dense            one embedding model, cosine top-k
-  C bm25             lexical only
-  D hybrid           BM25 + dense, reciprocal rank fusion
-  E hybrid_time      hybrid, cross-encoder rerank, recency-aware
-  F agentic_grep     filesystem tools in a loop (needs an answer model)
-  G agentic_index    the index exposed as a tool (needs an answer model)
+  B  dense   one embedding model, cosine top-k
+  C  bm25    lexical only, the one arm with no dependencies
+  D  hybrid  BM25 + dense, reciprocal rank fusion
+  E  rerank  hybrid, then a cross-encoder over the top candidates
+
+`E` is reachable through `run --full` and is not part of the gate.
 """
 from __future__ import annotations
 

@@ -166,9 +166,11 @@ contained the expected answer verbatim. On the demo corpus, twelve dev questions
   cited the note the answer came from: 5/12  (0.42)
   answer text present verbatim:   5/12  (0.42)
 ```
-`--judge` adds a model grading each answer against its context, and refuses to run without
-`TRUELINE_LLM_URL` set, naming the variable. That refusal is the point: the no-key promise
-belongs to the gate, and nothing in `init`, `run`, `gate` or `explain` can reach a model.
+`--judge` adds a model grading each answer against its context. It asks the endpoint at
+`TRUELINE_LLM_URL` whether a model answers there, defaulting to a local server; if none
+does, it refuses and names the variable in the error. That refusal is the point: the no-key
+promise belongs to the gate, and nothing in `init`, `run`, `gate` or `explain` can reach a
+model.
 
 ## Gate your own retriever
 

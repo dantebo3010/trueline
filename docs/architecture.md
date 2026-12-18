@@ -60,7 +60,8 @@ which is opt-in, off the gate's path, and the only place a model is allowed to a
 - `gate`, `init`, `run`, `explain`: no import of a model library anywhere in their path. The
   only optional imports are numpy (a faster scorer), fastembed (a local embedding model, no
   API), and pypdf (PDF text).
-- `trueline answers --judge`: reaches for `TRUELINE_LLM_URL` and refuses to run without it,
-  naming the variable. Nothing in the gate can reach that code.
+- `trueline answers --judge`: asks `TRUELINE_LLM_URL` (default: a local server) whether a
+  model answers, and refuses with that variable named when none does. Nothing in the gate can
+  reach that code.
 - The MCP server exposes the four gate verbs and deliberately not `answers`, so an agent
   cannot wander into a model call while gating its own change.
