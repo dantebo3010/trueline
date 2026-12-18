@@ -61,6 +61,27 @@ class SecondShapeTest(unittest.TestCase):
         self.assertEqual(self.gate("quotes-imported"), 1)
 
 
+class CommittedBaselineTest(unittest.TestCase):
+    """The baseline this repo commits must be a fact about the corpus, not about a machine."""
+
+    def test_it_records_no_backend_and_no_absolute_path(self) -> None:
+        baseline = json.loads((ROOT / "fixtures" / "baseline" / "baseline.json").read_text())
+        self.assertIsNone(baseline.get("embedder"),
+                          "a committed baseline must not record a machine-specific backend")
+        self.assertEqual(baseline.get("retriever"), "bm25")
+        self.assertFalse(str(baseline.get("folder", "")).startswith("/"),
+                         "the recorded folder must be relative")
+        self.assertEqual(baseline.get("k"), 5)
+        self.assertEqual(baseline.get("bm25"), {"k1": 1.5, "b": 0.75})
+
+    def test_gating_it_on_an_untouched_corpus_passes_without_a_dense_extra(self) -> None:
+        r = subprocess.run([str(ROOT / "trueline"), "--state", "fixtures/baseline", "gate",
+                            "--folder", "fixtures/quotes", "--fast"],
+                           cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("embedding model changed", r.stdout + r.stderr)
+
+
 class FixtureCountsTest(unittest.TestCase):
     """The README quotes these four rows. A generator change must fail here, not there."""
 

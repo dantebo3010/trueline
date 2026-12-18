@@ -65,7 +65,7 @@ It does not look at answers. Every verdict is about retrieval: whether the note 
 ## Let the agent gate itself
 
 The natural user of this is a coding agent: it changes a chunker, and it has no way to know
-whether that made retrieval worse. So the four verbs are MCP tools, and an agent can check
+whether that made retrieval worse. So four of the five verbs are MCP tools, and an agent can check
 before it opens a pull request.
 
 ```bash
@@ -158,11 +158,11 @@ answered rather than refused, how many cited the note the answer came from, and 
 contained the expected answer verbatim. On the demo corpus, twelve dev questions, arm C:
 
 ```console
-  answered rather than refused:   4/12
-  cited the note the answer came from: 4/12  (0.33)
-  answer text present trueline:   4/12  (0.33)
+  12 dev questions, arm C, k=5
+  answered rather than refused:   5/12
+  cited the note the answer came from: 5/12  (0.42)
+  answer text present verbatim:   5/12  (0.42)
 ```
-
 `--judge` adds a model grading each answer against its context, and refuses to run without
 `TRUELINE_LLM_URL` set, naming the variable. That refusal is the point: the no-key promise
 belongs to the gate, and nothing in `init`, `run`, `gate` or `explain` can reach a model.
@@ -220,21 +220,21 @@ the worst observed spread, which is where the recommendation comes from.
 
 ## What a red gate looks like
 
-Real output, from the command `make demo-gate` runs. Nothing here is edited for length:
-the latency line and the `auto` line are part of it.
+Real output, from the command `make demo-gate` runs. Nothing is edited for length: the
+latency line and the `auto` line are part of it.
 
 ```console
 $ trueline --state .trueline-demo gate --folder demo/corpus-v2
-trueline gate  demo/corpus-v2
-  baseline 2026-12-18T15:41  61 docs  digest 61b4aec97a42
+trueline gate  /workspace/verbatim-work/demo/corpus-v2
+  baseline 2026-12-18T16:25  61 docs  digest 61b4aec97a42
   now      110 docs  digest c21d92dc7c2e  (+50, -1)
 
   arm C  bm25           recall@5 1.00 -> 0.90   -0.10   FAIL
-  latency  median 0.05 ms -> 0.06 ms  1.23x  (reported only)
+  latency  median 0.05 ms -> 0.06 ms  1.18x  (reported only)
 
   paired  arm C  1 broke, 0 recovered of 1 questions that changed state  p=0.500 (alpha 0.05)  not distinguishable from noise
   no dense baseline stored: run `trueline init --full` once on the model you trust, then gate --full compares against it
-  auto  lexical only: no embedding backend installed, so the dense arms are not gated. `pip install 'trueline-gate[dense]'` adds them, offline after the first download
+  auto  lexical only: no embedding backend installed, so the dense arms are not gated. the `dense` extra (`pip install .[dense]`) adds them, offline after the first download
 
   3 counting answer(s) moved because the corpus grew, which is arithmetic, not a regression: 4 to 24 (20 added notes mention it), 9 to 15 (6 added notes mention it), 9 to 15 (6 added notes mention it)
   re-baseline deliberately if the new counts are the ones you want to hold
@@ -246,7 +246,7 @@ trueline gate  demo/corpus-v2
     q-lexical-009  What did I write about legal and wants?
     6 documents added since the baseline sit above the gold note and share 58%, 58%, 58% of their words with it
     fix: dedupe on ingest, keeping the newest copy of a near-identical note
-    basis: measured (the thread-collapse negative result, recorded in the rule table)
+    basis: measured (a negative result from building this tool: collapsing near-identical threads after ranking did not recover recall)
 
   exit 1: retrieval regressed against the stored baseline. `trueline explain <id>` for one question.
 ```
@@ -266,7 +266,7 @@ trueline explain  q-lexical-009
   6 documents added since the baseline sit above the gold note and share 58%, 58%, 58% of their words with it
   fix       dedupe on ingest, keeping the newest copy of a near-identical note
   basis     measured: the ranking-time version of this fix was tried and failed: collapsing near-identical threads after ranking did not recover recall, so the fix has to happen before indexing
-  source    the thread-collapse negative result, recorded in the rule table
+  source    a negative result from building this tool: collapsing near-identical threads after ranking did not recover recall
 
   ranked above the gold note:
     new  2026-12-19  Log retention notes
@@ -421,7 +421,7 @@ The baseline is a file, and committing it is what makes the comparison mean anyt
 
 ## Two jobs, because the dense arms cost a download
 
-The default gate is BM25 plus the counting tool: pure Python, deterministic, no model, 0.2 seconds. That runs on every push.
+The default gate runs every arm the machine can run; on a machine with no embedding backend that is BM25 plus the counting tool, pure Python, deterministic, no model, under a second on a small corpus. That is what runs on every push.
 
 An embedding-model swap is caught by fingerprint even then: `init` records the configured backend and model in the baseline, and `gate` fails when they no longer match, with no model loaded. What that cannot see is the model being silently different under the same name, or dense retrieval degrading for a reason of its own.
 

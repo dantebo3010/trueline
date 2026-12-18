@@ -1,4 +1,4 @@
-"""The whole command surface: four verbs, nothing else.
+"""The whole command surface: five verbs. Four decide a verdict and one looks at answers.
 
     trueline init --folder PATH      build the questions, seal a split, store a baseline
     trueline run  --folder PATH      the arms, the verdict, the prescription

@@ -1,7 +1,7 @@
 # The MCP server
 
 An agent that changes a chunker, an index or a corpus has no way to tell whether it just
-made retrieval worse. This exposes the four verbs as MCP tools so it can check before it
+made retrieval worse. This exposes four of the five verbs as MCP tools so it can check before it
 opens a pull request.
 
 ```bash

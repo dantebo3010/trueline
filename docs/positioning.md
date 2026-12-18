@@ -32,7 +32,7 @@ Two things, and neither is a moat:
 
 ## What it will never catch
 
-- **A dense-only regression.** The default gate is lexical. It catches an embedding-model swap by fingerprint, but not a model that is quietly different under the same name, and not a dense arm degrading for its own reasons. That needs `--full` and a model.
+- **A dense-only regression on a machine without a backend.** The default gate runs every arm the machine can run, so with fastembed installed the dense arms are gated; without it they are not, and the run says so. What no version catches is a model that is quietly different under the same name, and a dense arm degrading for its own reasons on a machine that cannot run it.
 - **Answer quality.** No model runs, so nothing here judges whether an answer reads well. It judges whether the note that answers a question still reaches the top of the list, and whether a count is still a count.
 - **A corpus that is wrong.** If the note itself is wrong, the gate is happy. It tests retrieval against the record, not the record against the world.
 - **Scale.** 25 questions on 61 notes is a smoke test sized to run on every push. It is not a benchmark, and a one-question move on 20 dev questions is noise. At 10,000 documents the gate runs in 1.5 s cold and 1.3 s warm, but BM25 itself only scores 0.26 recall@5 there, so a regression has nowhere to fall from and the gate says so.

@@ -35,6 +35,18 @@ jobs:
             exit 1
           fi
           echo "gate caught the regression, as it should"
+      - name: The committed baseline gates cleanly with no embedding backend installed
+        run: |
+          # The exact path that was broken: fixtures/baseline was recorded on a machine with
+          # fastembed, and gating it here without the dense extra reported a regression on a
+          # corpus that never moved. It must pass, and it must not mention a backend change.
+          out=$(trueline --state fixtures/baseline gate --folder fixtures/quotes --fast 2>&1) || {
+            echo "$out"; echo "the committed baseline failed on an untouched corpus"; exit 1; }
+          echo "$out"
+          echo "$out" | grep -q "no regression" || { echo "expected a clean pass"; exit 1; }
+          if echo "$out" | grep -q "embedding model changed"; then
+            echo "an untouched corpus reported a backend change as a regression"; exit 1
+          fi
       - name: Baseline the second corpus shape
         run: trueline --state fixtures/.trueline-ci init --folder fixtures/quotes
       - name: The gate reads the baseline from the base branch, not from the branch under test

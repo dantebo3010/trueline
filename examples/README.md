@@ -7,7 +7,7 @@ Regenerate it with `python -m tools.make_example`.
 
 ```console
 $ trueline init --folder examples/team-notes
-trueline init  /workspace/verbatim-work/examples/team-notes
+trueline init  examples/team-notes
   12 documents, 24 questions (18 dev, 6 sealed, split 808d036b1250)
   arm C  recall@5 1.00   9/9 pass
   baseline stored in /tmp/ex-state/baseline.json, digest 34aad2e33f01
@@ -23,7 +23,7 @@ ever catch a fall from perfect.
 
 ```console
 $ trueline gate --folder examples/team-notes
-trueline gate  /workspace/verbatim-work/examples/team-notes
+trueline gate  examples/team-notes
   baseline 2026-12-18T15:44  12 docs  digest 34aad2e33f01
   now      12 docs  digest 34aad2e33f01  (+0, -0)
 

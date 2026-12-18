@@ -4,8 +4,6 @@ Metrics are computed against the source notes named in each question, so the
 score measures retrieval, not whether a model happened to phrase an answer well.
 
 Usage:
-    python -m trueline_gate.eval --corpus corpus --questions evals/questions.yaml --arm C
-    python -m trueline_gate.eval --corpus corpus --questions evals/questions.yaml --arm D --k 10
 """
 from __future__ import annotations
 

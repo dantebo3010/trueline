@@ -1,6 +1,6 @@
 {
-  "created": "2026-12-18T15:34:26",
-  "folder": "/workspace/verbatim-work/fixtures/quotes",
+  "created": "2026-12-18T16:25:03",
+  "folder": "fixtures/quotes",
   "digest": "b2b7d18c84ec",
   "docs": 24,
   "questions": 17,
@@ -50,7 +50,7 @@
         "d8f19548090",
         "dac9b2d1533"
       ],
-      "ms": 1.477
+      "ms": 1.248
     },
     "q-lexical-002": {
       "pass": true,
@@ -63,7 +63,7 @@
         "d8f19548090",
         "dac9b2d1533"
       ],
-      "ms": 0.205
+      "ms": 0.05
     },
     "q-lexical-003": {
       "pass": true,
@@ -76,7 +76,7 @@
         "dc3da4d51f6",
         "d8f19548090"
       ],
-      "ms": 0.055
+      "ms": 0.047
     },
     "q-lexical-004": {
       "pass": true,
@@ -89,7 +89,7 @@
         "d8f19548090",
         "dac9b2d1533"
       ],
-      "ms": 0.048
+      "ms": 0.047
     },
     "q-lexical-005": {
       "pass": true,
@@ -102,7 +102,7 @@
         "d8f19548090",
         "dac9b2d1533"
       ],
-      "ms": 0.058
+      "ms": 0.045
     },
     "q-lexical-006": {
       "pass": true,
@@ -115,7 +115,7 @@
         "d8f19548090",
         "dac9b2d1533"
       ],
-      "ms": 0.059
+      "ms": 0.053
     },
     "q-lexical-007": {
       "pass": true,
@@ -128,7 +128,7 @@
         "dac9b2d1533",
         "d8dd6710531"
       ],
-      "ms": 0.048
+      "ms": 0.046
     },
     "q-counting-010": {
       "pass": true,
@@ -175,10 +175,10 @@
     "d212044ac54",
     "dcd5f772f60"
   ],
-  "embedder": "fastembed:BAAI/bge-small-en-v1.5",
+  "embedder": null,
   "latency": {
     "arm": "C",
-    "median_ms": 0.058,
+    "median_ms": 0.047,
     "n": 7
   },
   "retriever": "bm25",

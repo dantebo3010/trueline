@@ -1,4 +1,4 @@
-"""An MCP server over the same four verbs, so a coding agent can gate its own change.
+"""An MCP server over the four verdict verbs, so a coding agent can gate its own change.
 
 This is a thin layer, on purpose: every tool here runs `python -m trueline_gate.cli` as a
 subprocess, so there is exactly one code path and the MCP answer is the CLI answer. A

@@ -38,7 +38,7 @@ bare interpreter. numpy, fastembed and pypdf are optional and only widen what ru
 
 | path | what lives there |
 |---|---|
-| `trueline_gate/regress.py` | the four verbs, the gate's decision, the diagnosis |
+| `trueline_gate/regress.py` | the verbs, the gate's decision, the diagnosis |
 | `trueline_gate/qgen.py` | question generation by rule, the sealed split, the family caps |
 | `trueline_gate/bm25.py` | lexical scoring: pure Python, plus a numpy path that must agree with it |
 | `trueline_gate/dense.py` | the optional embedding arms and the content-hash cache |

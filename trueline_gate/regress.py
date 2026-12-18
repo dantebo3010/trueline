@@ -1,4 +1,4 @@
-"""The four verbs: init, run, gate, explain.
+"""The verbs: init, run, gate, explain, answers.
 
 The claim this tool makes is narrow and testable: retrieval rots silently when a
 corpus moves, and a stored baseline plus a named cause catches it before a user
@@ -264,7 +264,9 @@ def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
         "k": K, "bm25": {"k1": BM25_K1, "b": BM25_B}, "arms": {arm: {"recall@k": s["recall@k"], "passed": s["passed"], "n": s["n"]}
                          for arm, s in scored.items()},
         "per_question": scored["C"]["per"], "doc_ids": [d["id"] for d in snap["docs"]],
-        "embedder": embedder,
+        # recorded only when this baseline actually contains dense arms, so a lexical
+        # baseline stays comparable on any machine
+        "embedder": embedder if full else None,
         "latency": {"arm": "C", "median_ms": scored["C"]["median_ms"], "n": scored["C"]["n"]},
         "retriever": retriever_name,
         "per_question_full": {arm: scored[arm]["per"] for arm in ("B", "D") if arm in scored},
@@ -395,10 +397,20 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     added = [d for d in snap["docs"] if d["id"] not in base_ids]
     removed = [i for i in baseline["doc_ids"] if i not in now_ids]
 
+    # A different embedding backend is a different instrument, not a regression: the dense
+    # arms cannot be compared at all, so they are dropped from this run and the gate says
+    # which ones it skipped. Failing here would make the first gate anyone runs against a
+    # committed baseline a false alarm on a corpus that never moved.
+    was_embedder, cur_embedder = baseline.get("embedder"), dense.configured()
+    embedder_changed = bool(was_embedder) and was_embedder != cur_embedder
+
     arms: list[tuple[str, str]] = [("C", "bm25")]
     index = None
     dense_note = ""
-    if full:
+    if full and embedder_changed:
+        dense_note = (f"dense arms not gated: the baseline was built with {was_embedder} and this "
+                      f"machine has {cur_embedder}. Re-init with the backend you want to hold.")
+    elif full:
         if dense.available():
             index = dense.DenseIndex(corpus, cache_path=state / "embeddings.json")
             if baseline.get("per_question_full"):
@@ -420,6 +432,16 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
         after = now[arm]["recall@k"]
         if before is None:
             continue
+        if sample and sample < len(baseline.get("dev", [])):
+            # A sampled run is compared with the same questions on the baseline side, from
+            # the per-question flags the baseline already stores. Otherwise a sample of a
+            # full-set number can only ever fail.
+            stored = (baseline.get("per_question_full", {}).get(arm)
+                      if arm != "C" else baseline.get("per_question"))
+            if stored:
+                seen = [q["id"] for q in dev_qs if q["id"] in stored]
+                if seen:
+                    before = sum(1 for qid in seen if stored[qid].get("pass")) / len(seen)
         deltas[arm] = {"before": before, "after": after, "delta": round(after - before, 3)}
         if after < before - tolerance:
             failures.append(f"arm {arm} recall@{k} fell {before:.2f} -> {after:.2f}")
@@ -445,10 +467,7 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
         failures.append(f"retriever changed: the baseline was built with {was_retriever}, "
                         f"this run used {retriever_name}")
 
-    was_embedder, cur_embedder = baseline.get("embedder"), dense.configured()
-    embedder_changed = bool(was_embedder) and was_embedder != cur_embedder
-    if embedder_changed:
-        failures.append(f"embedding model changed: {was_embedder} -> {cur_embedder}")
+
 
     by_question: dict[str, tuple[dict, str]] = {}
     for arm, _ in arms:
