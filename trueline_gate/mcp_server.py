@@ -73,7 +73,15 @@ def _run(argv: list[str]) -> dict[str, Any]:
 def _render(result: dict[str, Any], headline: str, verdict: bool = True) -> str:
     if not verdict:
         return f"{headline}\n\n{result['output']}"
-    outcome = "passed" if result["exit_code"] == 0 else f"FAILED (exit {result['exit_code']})"
+    code = result["exit_code"]
+    if code == 0:
+        outcome = "passed"
+    elif code == 1:
+        outcome = "REGRESSED (exit 1)"
+    else:
+        # 2 is a usage or configuration error: nothing was graded, so calling it a failure
+        # would tell an agent the retrieval got worse when the run never happened
+        outcome = f"REFUSED (exit {code}), nothing was graded: fix the invocation"
     return f"{headline}: {outcome}\n\n{result['output']}"
 
 
@@ -119,7 +127,7 @@ def trueline_run(folder: str, state: str = ".trueline", full: bool = False) -> s
     if full:
         argv.append("--full")
     out = _run(argv)
-    return _render(out, f"run {folder}")
+    return _render(out, f"run {folder}", verdict=False)
 
 
 def main() -> None:

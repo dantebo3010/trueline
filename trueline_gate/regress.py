@@ -423,6 +423,15 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     was_embedder, cur_embedder = baseline.get("embedder"), dense.configured()
     embedder_changed = bool(was_embedder) and was_embedder != cur_embedder
 
+    # A different retriever is a different measuring instrument, not a regression. Grading it
+    # would exit 1 on a corpus that never moved, so it stops here: exit 2, nothing graded.
+    was_retriever = baseline.get("retriever", "bm25")
+    if was_retriever != retriever_name:
+        raise SystemExit(f"the baseline was built with {was_retriever} and this run uses "
+                         f"{retriever_name}. A different retriever is a different instrument, so "
+                         f"the numbers are not comparable: re-init with the retriever you want to "
+                         f"hold, or gate without --retriever.")
+
     arms: list[tuple[str, str]] = [("C", "bm25")]
     index = None
     dense_note = ""
@@ -480,21 +489,6 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
             latency["failed"] = True
             failures.append(f"median retrieval time {recorded:.2f} ms -> {latency['now_ms']:.2f} ms "
                             f"({latency['ratio']:.1f}x, factor {latency_factor})")
-
-    # A different retriever is a different measuring instrument, not a regression: say so
-    # plainly instead of reporting a drop the numbers cannot mean.
-    was_retriever = baseline.get("retriever", "bm25")
-    retriever_changed = (was_retriever, retriever_name) if was_retriever != retriever_name else None
-    if retriever_changed:
-        # Two different retrievers are two different instruments. Calling that a regression
-        # would exit 1 on a corpus that never moved, so it is a configuration error: exit 2,
-        # and nothing else in the run is graded.
-        raise SystemExit(f"the baseline was built with {was_retriever} and this run uses "
-                         f"{retriever_name}. A different retriever is a different instrument, so "
-                         f"the numbers are not comparable: re-init with the retriever you want to "
-                         f"hold, or gate without --retriever.")
-
-
 
     by_question: dict[str, tuple[dict, str]] = {}
     for arm, _ in arms:
@@ -576,7 +570,7 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     return {"diagnosis_instrument": diagnosis_instrument,
             "snap": snap, "baseline": baseline, "deltas": deltas, "regressed": regressed,
             "paired": paired, "alpha": alpha, "auto": auto, "latency": latency,
-            "latency_factor": latency_factor, "retriever_changed": retriever_changed, "k": k,
+            "latency_factor": latency_factor, "k": k,
             "retriever": retriever_name,
             "explained_drift": explained, "headroom": headroom, "sampled": bool(sample),
             "baseline_ref": baseline_ref, "same_corpus": same_corpus,

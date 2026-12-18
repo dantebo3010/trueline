@@ -34,5 +34,6 @@ demo/.trueline-mcp-demo/
 
 # A dense index cache is built per machine, never committed.
 embeddings.json
-*.embeddings.jsontests/.agree.html
+*.embeddings.json
+tests/.agree.html
 tests/.trueline*

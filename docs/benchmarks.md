@@ -17,7 +17,10 @@ python -m tools.make_wide --notes 50000 --out /tmp/wide50/notes
 trueline --state /tmp/wide/state init --folder /tmp/wide/notes      # 264 questions, 205 dev
 ```
 
-Both are the same generator at two sizes, so the question set is the same 264 questions.
+Both are the same generator at two sizes. Measured, not assumed: `trueline init` on each
+prints the same 264 questions (205 dev, 59 sealed) with the same split digest
+fbfd0b954881, because the generator draws from a fixed seed and the family caps bind at
+both sizes rather than the document count.
 
 ## Wall time by stage
 

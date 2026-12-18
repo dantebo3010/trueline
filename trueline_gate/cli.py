@@ -89,7 +89,7 @@ def cmd_gate(a) -> int:
                           "causes": {k: len(v) for k, v in g["causes"].items()},
                           "paired": g["paired"], "alpha": g["alpha"], "latency": g["latency"],
                           "retriever": g.get("retriever"),
-                          "retriever_changed": g.get("retriever_changed"),
+                          
                           "added": len(g["added"]), "removed": len(g["removed"])}, indent=2))
         return 1 if g["failed"] else 0
 
@@ -126,10 +126,6 @@ def cmd_gate(a) -> int:
     if g.get("headroom", 1.0) < 0.5:
         print(f"  warning: the baseline itself scores {g['headroom']:.2f} recall@{a.k}, so most questions "
               f"already fail and the gate can only catch a fall from a pass. Fix retrieval first.")
-    if g.get("retriever_changed"):
-        print(f"  retriever changed: the baseline was built with {g['retriever_changed'][0]}, "
-              f"this run used {g['retriever_changed'][1]}. A different retriever is a different "
-              f"instrument, so the comparison below is not a regression.")
     if g.get("sampled"):
         print(f"  sampled {len(g['dev'])} of the dev questions for time, deterministically")
     for w in g.get("warnings") or []:

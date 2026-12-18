@@ -15,8 +15,7 @@ at p=0.016. On the demo and fixture corpora the aggregate is the guard that fire
 ### Question sets scale with the corpus
 The families were capped at 8, 8, 6, 8, so no corpus produced more than about 28
 questions. The per-family caps are no longer a hard ceiling of 30: they scale with the document
-count, up to 1,000 questions, and the demo went from 28 questions to 25 once the recency
-family stopped asking about words the corpus does not use as nouns. Demo 28 and fixtures 17 are unchanged, split digests
+count, up to 1,000 questions. The demo corpus now yields 25 questions rather than 28, because the recency family stopped asking about words the corpus does not use as nouns; the fixture corpus is unchanged at 17, and both split digests are recorded in the README
 included; a 466-note vault goes from 21 questions to 97 (78 dev).
 
 ### Dense arms are the default when the machine can run them

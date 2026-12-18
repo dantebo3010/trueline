@@ -59,28 +59,32 @@ variables.
 
 An agent changes the corpus, gates it, reads the failure, and asks what broke. This is
 `python -m tools.mcp_demo`, which drives the real server over stdio with the real client
-SDK, and the output below is its output:
+SDK, and the output below is its output, pasted unedited:
 
-```console
+```text
 tools: trueline_init, trueline_gate, trueline_explain, trueline_run
 
 $ trueline_init demo/corpus-v1
 init demo/corpus-v1: passed
 
 $ trueline_gate demo/corpus-v2      # the corpus that moved
-gate demo/corpus-v2: FAILED (exit 1)
+gate demo/corpus-v2: REGRESSED (exit 1)
 
 trueline gate  demo/corpus-v2
-  baseline 2026-12-18T09:20  61 docs  digest 61b4aec97a42
+  baseline 2026-12-18T12:15  61 docs  digest 61b4aec97a42
   now      110 docs  digest c21d92dc7c2e  (+50, -1)
 
-arm C  bm25           recall@5 1.00 -> 0.90   -0.10   FAIL
+  arm C  bm25           recall@5 1.00 -> 0.90   -0.10   FAIL
+  latency  median 0.05 ms -> 0.06 ms  1.14x  (reported only)
 
-paired  arm C  1 broke, 0 recovered of 1 questions that changed state  p=0.500 (alpha 0.05)  not distinguishable from noise
+  paired  arm C  1 broke, 0 recovered of 1 questions that changed state  p=0.500 (alpha 0.05)  not distinguishable from noise
+  no dense baseline stored: run `trueline init --full` once on the model you trust, then gate --full compares against it
 
-1 of 20 dev questions regressed, 1 causes::
+  3 counting answer(s) moved because the corpus grew, which is arithmetic, not a regression: 4 to 24 (20 added notes mention it), 9 to 15 (6 added notes mention it), 9 to 15 (6 added notes mention it)
+  re-baseline deliberately if the new counts are the ones you want to hold
 
 $ trueline_explain q-lexical-009 --folder demo/corpus-v2
+explain q-lexical-009
 
 trueline explain  q-lexical-009
   question  What did I write about legal and wants?
@@ -92,8 +96,12 @@ trueline explain  q-lexical-009
   cause     near-duplicate dilution
   6 documents added since the baseline sit above the gold note and share 58%, 58%, 58% of their words with it
   fix       dedupe on ingest, keeping the newest copy of a near-identical note
-  basis     measured: the ranking-time version of this fix was tried and failed
+  basis     measured: the ranking-time version of this fix was tried and failed: collapsing near-identical threads after ranking did not recover recall, so the fix has to happen before indexing
+  source    a negative result from building this tool: collapsing near-identical threads after ranking did not recover recall
+
+  ranked above the gold note:
 ```
+
 
 What the agent learns from that: which questions broke, the mechanism, the fix, and the
 evidence behind the fix. What it does not learn is whether the answer reads well, because
