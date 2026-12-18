@@ -61,29 +61,6 @@ class Corpus:
             self._bm25 = BM25({d.id: f"{d.title}\n{d.text}" for d in self.docs})
         return self._bm25
 
-    @property
-    def embedder(self):
-        if self._emb is None:
-            from sentence_transformers import SentenceTransformer  # local import: optional dep
-            self._emb = SentenceTransformer(EMBED_MODEL)
-        return self._emb
-
-    @property
-    def reranker(self):
-        if self._rerank is None:
-            from sentence_transformers import CrossEncoder
-            self._rerank = CrossEncoder(RERANK_MODEL)
-        return self._rerank
-
-    def vectors(self):
-        import numpy as np
-        if not hasattr(self, "_vecs"):
-            texts = [f"{d.title}\n{d.text}" for d in self.docs]
-            self._vecs = self.embedder.encode(texts, normalize_embeddings=True, batch_size=32,
-                                              show_progress_bar=False)
-            self._vec_np = np.asarray(self._vecs, dtype="float32")
-        return self._vec_np
-
 
 def _rank(scores: list[tuple[str, float]], k: int) -> list[tuple[str, float]]:
     return sorted(((i, s) for i, s in scores if s > 0), key=lambda x: -x[1])[:k]

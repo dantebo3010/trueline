@@ -128,7 +128,6 @@ It reads Markdown, plain text, HTML, `.docx` and PDF; HTML and docx are parsed w
 Two things to know before you trust it on your own corpus:
 
 - Commit `.trueline/` with the corpus. The comparison only means something if the baseline is stored next to the notes it was built from. In CI the action reads the baseline from the base branch, so a pull request is compared against what is on `main`, not against a baseline the branch just regenerated.
-- On a small corpus, dumping every note into the context window is genuinely strong, and the gate will say so: on a seven-note folder, full-context scores 0.71 against BM25's 1.00. The arms separate as the corpus grows past what fits in a prompt, which is the case the tool exists for.
 
 If your corpus is very small or very uniform, `init` may produce few questions (it derives them from the notes, and a folder of near-identical notes yields few distinct ones). That is not a failure, it is the tool telling you there is little to test. The README does not pretend there is a way around it.
 
@@ -282,77 +281,6 @@ trueline explain  q-lexical-009
     new  2026-12-23  Log retention notes
 ```
 
-## What it does not do
-
-It does not look at answers. Every verdict is about retrieval: whether the note that answers a question still comes back in the top five. `trueline answers` is a separate verb for answer quality, and no verdict depends on it. It does not need a model, and it will not tell you a corpus is *good*, only that a change did or did not make it worse.
-
-## Let the agent gate itself
-
-The natural user of this is a coding agent: it changes a chunker, and it has no way to know
-whether that made retrieval worse. So four of the five verbs are MCP tools, and an agent can check
-before it opens a pull request.
-
-```bash
-pip install '.[mcp]'     # from the clone, for the MCP server
-trueline-mcp          # MCP over stdio, four tools, no model
-```
-
-Each tool shells out to the same CLI, so the MCP answer is the CLI answer; there is no
-second implementation to drift. Client configuration for Claude Code and Cursor, and a
-worked run where an agent gates a corpus, sees the failure and reads the cause, are in
-[docs/mcp.md](docs/mcp.md). That worked run is `python -m tools.mcp_demo`, which drives the
-real server over stdio with the real client SDK.
-
-## The verdict where the reviewer is
-
-```bash
-trueline init --folder notes
-trueline gate --folder notes --report gate.md     # a pull request comment
-trueline gate --folder notes --report gate.html   # a dark page, one file, no scripts
-```
-
-Both are written from the same run as the terminal output, so they cannot disagree. The
-GitHub Action takes the same path (`report:` input), and
-[docs/ci-report.md](docs/ci-report.md) has the workflow that posts the comment and keeps
-the page as an artifact.
-
-## The numbers, from runs in this repo
-
-Demo corpora, `python demo/make_demo.py`: 61 dated notes, then the same journal six weeks later after an import added 50 documents and deleted one.
-
-| corpus | documents | recall@5 | gate | what it named |
-|---|---|---|---|---|
-| `demo/corpus-v1`, the baseline | 61 | 1.00 | exit 0 | nothing moved |
-| `demo/corpus-v2`, after the bad import | 110 | 1.00 → 0.90 | exit 1 | 1 of 20 dev questions regressed, cause near-duplicate dilution. The paired test on a single flip gives p=0.500, so the aggregate guard is what fails this one. Run it with `--tolerance 1.0` and it passes with a warning naming the flip, which is the behaviour the two guards are for |
-| `fixtures/quotes` → `fixtures/quotes-imported`, a second corpus shape | 24 → 72 | 1.00 → 0.86 | exit 1 | the tool names no mechanism for this one and says `unclear` instead of guessing |
-
-`fixtures/quotes`, a second shape: 24 short notes with no identifiers and no dates, 17 questions (11 dev, 6 sealed), recall@5 1.00, exit 0. The imported variant adds one tag note and one summary note per source note: recall falls to 0.86, exit 1, cause `unclear`, and the tool says so rather than guessing.
-
-Four arms, one corpus, one question set: `trueline run --folder <corpus> --full` prints the table for
-whatever corpus you point it at, and that is the only place those numbers live. There is no committed
-full-arm table in this README because the corpus it would describe is not in the repo, and a number
-without its corpus is not a measurement.
-
-## Point it at your own notes
-
-Four steps, no key:
-
-```bash
-pip install ".[docs]"     # the [docs] extra adds pypdf, for PDF input only
-trueline --state .trueline init --folder ~/notes
-trueline --state .trueline gate --folder ~/notes     # exits 1 when it regressed
-git add .trueline && git commit -m "retrieval baseline"
-```
-
-It reads Markdown, plain text, HTML, `.docx` and PDF; HTML and docx are parsed with the standard library, PDF needs the extra. The folder can be anything you keep notes or documents in, not just an Obsidian vault.
-
-Two things to know before you trust it on your own corpus:
-
-- Commit `.trueline/` with the corpus. The comparison only means something if the baseline is stored next to the notes it was built from. In CI the action reads the baseline from the base branch, so a pull request is compared against what is on `main`, not against a baseline the branch just regenerated.
-- On a small corpus, dumping every note into the context window is genuinely strong, and the gate will say so: on a seven-note folder, full-context scores 0.71 against BM25's 1.00. The arms separate as the corpus grows past what fits in a prompt, which is the case the tool exists for.
-
-If your corpus is very small or very uniform, `init` may produce few questions (it derives them from the notes, and a folder of near-identical notes yields few distinct ones). That is not a failure, it is the tool telling you there is little to test. The README does not pretend there is a way around it.
-
 ## What it does not check
 
 Read this before you rely on it.
@@ -366,82 +294,6 @@ Read this before you rely on it.
 - 25 questions on 61 notes is a smoke test, not a benchmark. It is sized to run on every push.
 - Sometimes the move is correct. Then you re-baseline on purpose with `init --force`, and the diff of the baseline is the record of what changed.
 - Where it sits next to existing tools, and what it will never catch, is in [docs/positioning.md](docs/positioning.md).
-
-## Answer quality, if you want it
-
-Retrieval is what the gate decides. Whether the answer *reads* well is a different
-question, and it is a separate verb that the gate never calls:
-
-```bash
-trueline init --folder notes
-trueline answers --folder notes --limit 40          # no model, no key
-```
-
-Without a model it reports three numbers from the retrieved context: how many questions it
-answered rather than refused, how many cited the note the answer came from, and how many
-contained the expected answer verbatim. On the demo corpus, twelve dev questions, arm C:
-
-```console
-  12 dev questions, arm C, k=5
-  answered rather than refused:   5/12
-  cited the note the answer came from: 5/12  (0.42)
-  answer text present verbatim:   5/12  (0.42)
-```
-`--judge` adds a model grading each answer against its context, and refuses to run without
-`TRUELINE_LLM_URL` set, naming the variable. That refusal is the point: the no-key promise
-belongs to the gate, and nothing in `init`, `run`, `gate` or `explain` can reach a model.
-
-## Gate your own retriever
-
-The built-in BM25 is the fast path, not the point. If you already have an index, point the
-gate at it and keep the diagnosis:
-
-```bash
-trueline init --folder notes --retriever mypkg.index:make_retriever
-trueline gate --folder notes --retriever mypkg.index:make_retriever
-```
-
-`module:factory` is imported and called once; it returns any object with
-`search(query, k) -> [(doc_id, score), ...]`. The baseline records which retriever built
-it, and a run with a different one says so and fails, because swapping the instrument is
-not a regression.
-
-Two adapters are included, and neither adds a dependency: they take an object you already
-have and duck-type it.
-
-```python
-from trueline_gate.retrievers import from_langchain, from_llamaindex
-
-# LangChain: anything with invoke() or get_relevant_documents()
-# the id mapping is yours, because LangChain returns documents, not ids
-def make_retriever():
-    return from_langchain(vectorstore.as_retriever(), id_of=lambda doc: doc.metadata["id"])
-
-# LlamaIndex: anything with retrieve()
-def make_retriever():
-    return from_llamaindex(index.as_retriever(similarity_top_k=10))
-```
-
-What the adapters cannot do for you: they do not know your corpus ids. If your documents
-carry no `id` or `source` in their metadata, pass `id_of` that maps back to the ids the
-gate's corpus uses, or every question will look like a miss.
-
-## Latency
-
-The baseline records the median retrieval time per question, and every gate prints the
-ratio. It is reported, not enforced, unless you ask:
-
-```bash
-trueline init --folder notes
-trueline gate --folder notes --latency-factor 3     # fail when the median triples
-```
-
-The default is advisory because timing on a shared runner is noisy, and a check that flaps
-is worse than no check. The tolerance is set from a measured noise floor rather than a
-round number: twelve runs of the same corpus on this box gave a coefficient of variation
-of 2.3% on the 61-note demo corpus and 3.6% on the 4,000-note one, with a max/min spread
-of 1.07x and 1.14x; with four busy cores competing it was 1.11x. A factor of 3 is about 2.6x
-the worst observed spread, which is where the recommendation comes from.
 
 ## What a red gate looks like
 
@@ -515,7 +367,7 @@ trueline --state demo/.trueline gate --folder demo/corpus-v2   # exits 1
 Three workflows run on this repository.
 
 - `retrieval-gate`. The `demo` job installs the package, runs the test suite, gates the demo corpus (must pass), gates the corpus that moved (must exit 1), reads a baseline from the base branch on a pull request (must exit 1 and must name where the baseline came from), and runs the composite action twice, once where the corpus did not move and once where it did. The `dense` job runs on pull requests only because it downloads an embedding model: it asserts the backend is fastembed and that torch is absent, then baselines and gates with `--full`.
-- `test`. Two jobs. A matrix runs the test suite and the demo gate on Python 3.10, 3.11, 3.12 and 3.13, which is what caught the supported floor being wrong. The harness builds a synthetic vault, ingests it, runs every arm the runner can, runs the agentic arms against a stub model, and renders the results page.
+- `test`. Two jobs. A matrix runs the test suite and the demo gate on Python 3.10, 3.11, 3.12 and 3.13, which is what caught the supported floor being wrong. The same job builds a synthetic vault, ingests it, runs every arm the runner can, and renders the results page.
 - `release`. Builds the wheel and the sdist, runs `twine check`, installs the wheel into a clean virtualenv and runs the demo gate from it, then leaves the artifacts. Publishing to PyPI is a separate job behind a tag or a manual dispatch, and it needs a trusted publisher configured on PyPI first, which is why it has not run.
 
 What is proven by a check rather than by inspection: that the gate fails on a corpus that moved (three tests and three workflow steps assert it, and those assertions have failed here for real, which is how two of this repo's defects were found), that a pull request compares against the base branch rather than against itself (`tests/test_pr_baseline.py` builds a real repository and asserts both halves), and that the embedding path really is fastembed on the runner.
@@ -615,7 +467,7 @@ Every eval tool prints a score. A score does not tell you what to change. This d
 | the count moved from 3 to 9 | the corpus now says 9. Re-baseline deliberately, or stop importing copies |
 | the note is gone | restore it, or retire the question |
 
-Each rule prints its basis, so you can weigh it: `measured` comes with the ablation and the number in this repo, `hypothesis` says the fix is plausible and untested, `protocol` says the corpus moved and that is not a retrieval claim. When no rule fires the tool prints `cause unclear` and the checks it ran, because a guessed fix is worse than an honest unknown.
+Each rule prints its basis, so you can weigh it: `measured` comes with the number from a run in this repo, `hypothesis` says the fix is plausible and untested, `protocol` says the corpus moved and that is not a retrieval claim. When no rule fires the tool prints `cause unclear` and the checks it ran, because a guessed fix is worse than an honest unknown.
 
 ## What the gate runs, and what it leaves out
 

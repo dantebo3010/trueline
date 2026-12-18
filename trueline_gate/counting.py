@@ -22,7 +22,12 @@ def mentions(term: str, doc) -> bool:
     the body does not repeat the word. The counting answer and the drift explanation both
     call this, so "N added notes mention it" can never disagree with the count it explains.
     """
-    text = doc if isinstance(doc, str) else f"{doc.get('title', '')} {doc.get('text', '')}"
+    if isinstance(doc, str):
+        text = doc
+    elif isinstance(doc, dict):
+        text = f"{doc.get('title', '')} {doc.get('text', '')}"
+    else:                                  # a Doc from the corpus
+        text = f"{getattr(doc, 'title', '')} {getattr(doc, 'text', '')}"
     return term.strip().strip("?.").lower() in text.lower()
 
 
@@ -35,6 +40,6 @@ def answer(corpus: Corpus, question: str) -> tuple[str | None, str]:
     m = MENTION.search(question)
     if m:
         term = m.group(1).strip().strip("?.").lower()
-        n = sum(1 for d in corpus.docs if mentions(term, d.text))
+        n = sum(1 for d in corpus.docs if mentions(term, d))   # title and body, as documented
         return str(n), f"count of notes containing {term!r}"
     return None, "question is not a count this tool understands"

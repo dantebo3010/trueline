@@ -22,7 +22,10 @@ from pathlib import Path
 
 from .extract import SUFFIXES, extract
 
-SKIP_DIRS = {".git", ".obsidian", ".trash", "node_modules", ".venv", "__pycache__", "attachments"}
+# Only directories that cannot hold notes are pruned. A folder called "attachments" or
+# "Templates" can hold either, and silently dropping it makes a vault report fewer documents
+# than it has, so those are read and reported like any other folder.
+SKIP_DIRS = {".git", ".obsidian", ".trash", "node_modules", ".venv", "__pycache__", ".cache"}
 TEXT_SUFFIXES = SUFFIXES
 FM_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n?", re.S)
 DATE_IN_NAME = re.compile(r"(\d{4})-(\d{2})-(\d{2})")

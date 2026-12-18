@@ -401,6 +401,13 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     snap = snapshot(folder, state)
     corpus = Corpus(snap["dir"])
     dev_qs = _dev(questions, baseline)
+    if sample and sample < 20:
+        # A sample of one or two questions cannot distinguish a regression from noise: one
+        # flipped question out of one is p=1.0 under the paired test, and the aggregate guard
+        # has nothing to average. Refusing is better than a flag that hides a regression.
+        raise SystemExit(f"--sample {sample} is too small to decide anything: a flipped question "
+                         f"in a sample of that size is indistinguishable from noise. Use --sample 20 "
+                         f"or more, or drop the flag to gate every dev question.")
     if sample and sample < len(dev_qs):
         # Deterministic sample: same questions every run, so two runs stay comparable.
         dev_qs = sorted(dev_qs, key=lambda q: hashlib.sha256(q["id"].encode()).hexdigest())[:sample]

@@ -113,10 +113,13 @@ def trueline_explain(question_id: str, folder: str, state: str = ".trueline") ->
 
 @server.tool(description="Run every retrieval arm the machine can run, with one verdict and a prescription.")
 def trueline_run(folder: str, state: str = ".trueline", full: bool = False) -> str:
+    """The arms and their numbers. This is a look, not a decision: no verdict field, and the
+    exit status of `run` is not reported as one. Use `trueline_gate` to decide."""
     argv = ["--state", state, "run", "--folder", folder]
     if full:
         argv.append("--full")
-    return _render(_run(argv), f"run {folder}")
+    out = _run(argv)
+    return _render(out, f"run {folder}")
 
 
 def main() -> None:

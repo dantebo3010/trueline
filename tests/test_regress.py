@@ -335,6 +335,28 @@ class ExternalRetrieverTest(unittest.TestCase):
         self.assertIn("different instrument", r.stdout + r.stderr)
 
 
+class CountingAgreementTest(unittest.TestCase):
+    """A counting question asked at init must still be answerable at gate."""
+
+    def test_the_stored_answer_is_what_a_rescan_says(self) -> None:
+        state = ROOT / "tests" / ".trueline-count"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
+                        "--folder", str(DEMO / "corpus-v1"), "--force"],
+                       check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+        questions = [json.loads(line) for line in
+                     (state / "questions.jsonl").read_text().splitlines() if line.strip()]
+        counts = [q for q in questions if q["family"] == "counting"]
+        self.assertTrue(counts, "the demo corpus should produce counting questions")
+        from trueline_gate import counting
+        from trueline_gate.retrieval import Corpus
+        corpus = Corpus(state / "corpus")
+        for q in counts:
+            with self.subTest(question=q["question"]):
+                got, _ = counting.answer(corpus, q["question"])
+                self.assertEqual(got, str(q["answer"]),
+                                 "the count a gate run computes must equal the stored one")
+
+
 class LatencyGuardTest(unittest.TestCase):
     """Reported always, blocking only when the caller names a factor."""
 

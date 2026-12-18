@@ -30,11 +30,7 @@ def configured() -> str:
         import fastembed  # noqa: F401
         backend = "fastembed"
     except Exception:
-        try:
-            import sentence_transformers  # noqa: F401
-            backend = "sentence-transformers"
-        except Exception:
-            backend = "none"
+        backend = "none"
     return f"{backend}:{DEFAULT_MODEL}"
 
 
@@ -44,11 +40,7 @@ def available() -> bool:
         return True
     except Exception:
         pass
-    try:
-        import sentence_transformers  # noqa: F401
-        return True
-    except Exception:
-        return False
+    return False
 
 
 class Embedder:
@@ -58,21 +50,15 @@ class Embedder:
         self.model_id = model_id
         self.backend = ""
         self._impl = None
-        try:
-            from fastembed import TextEmbedding
-            self._impl = TextEmbedding(model_name=model_id)
-            self.backend = "fastembed"
-        except Exception:
-            from sentence_transformers import SentenceTransformer
-            self._impl = SentenceTransformer(model_id)
-            self.backend = "sentence-transformers"
+        # fastembed is the only backend this package declares. There is no torch fallback:
+        # a path that needs a dependency nobody installed is a path that fails in the field.
+        from fastembed import TextEmbedding
+        self._impl = TextEmbedding(model_name=model_id)
+        self.backend = "fastembed"
         self._cache: dict[str, list[float]] = {}
 
     def encode(self, texts: list[str]) -> list[list[float]]:
-        if self.backend == "fastembed":
-            return [list(map(float, v)) for v in self._impl.embed(texts)]
-        return [list(map(float, v)) for v in
-                self._impl.encode(texts, normalize_embeddings=True, show_progress_bar=False)]
+        return [list(map(float, v)) for v in self._impl.embed(texts)]
 
     @property
     def fingerprint(self) -> str:

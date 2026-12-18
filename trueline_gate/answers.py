@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse, json, re
 from pathlib import Path
 
-from .eval import parse_questions
 from .retrieval import Corpus, search
 
 STOP = set("the a an and or but if then than that this these those i me my we our you your he she it its of to in on for with at by from as is are was were be been being do does did have has had not no so very just about what when where which who how why did write think".split())

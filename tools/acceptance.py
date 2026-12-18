@@ -34,6 +34,10 @@ SKIP = {
     "git add": "no repository to commit into in the temp workspace",
     "git commit": "no repository to commit into in the temp workspace",
     "mypkg.index": "a placeholder module the README explains rather than ships",
+    # `pip install trueline-gate` resolves to a local build here only because this checkout is
+    # installed under that name, so running it would prove nothing about PyPI. It is checked
+    # for real below, against the index, and reports that the package is not published yet.
+    "pip install trueline-gate": "not on PyPI yet; checked against the index below",
     "--judge": "needs TRUELINE_LLM_URL, which this box does not have",
     "--baseline-ref": "needs a git remote; the retrieval-gate workflow runs it with one",
 }
@@ -181,9 +185,22 @@ def stranger_checks(runner: Runner, bin_dir: Path, work: Path) -> None:
           d.returncode not in (0, 1) and "verdict=error" in d.stdout,
           f"exit {d.returncode}: " + d.stdout[-160:])
 
+    # is the package actually on PyPI? a local install under the same name must not be
+    # mistaken for one
+    probe = subprocess.run([str(bin_dir / "pip"), "download", "--no-deps", "--dest",
+                            str(work / ".probe"), "trueline-gate"],
+                           capture_output=True, text=True, timeout=180)
+    published = probe.returncode == 0
+    if published:
+        check("pip install trueline-gate resolves from the index", True)
+    else:
+        check("the README says publishing has not happened, and the index agrees",
+              "not on PyPI yet" in (ROOT / "README.md").read_text(),
+              "the package is not on PyPI and the README does not say so")
+
     # a sampled run on a moved corpus must not pass
     e = subprocess.run([trueline, "--state", str(work / ".trueline-demo"), "gate",
-                        "--folder", str(work / "demo" / "corpus-v2"), "--fast", "--sample", "8"],
+                        "--folder", str(work / "demo" / "corpus-v2"), "--fast", "--sample", "20"],
                        capture_output=True, text=True)
     check("a sampled run on a moved corpus still fails", e.returncode == 1, e.stdout[-200:])
 

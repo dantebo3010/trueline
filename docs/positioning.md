@@ -27,7 +27,7 @@ The offline, keyless, CI regression gate is not a new idea. Thirteen projects ar
 
 Two things, and neither is a moat:
 
-1. **A prescription with a stated basis.** Every rule prints whether it is `measured` (with the ablation and the number in this repo), `hypothesis` (plausible, untested), or `protocol` (the corpus moved, which is not a retrieval claim). When no rule fires it prints `cause unclear` and the checks it ran. I could not find a tool that does this: the ones that explain use an LLM to do it, which cannot tell you what the explanation is worth.
+1. **A prescription with a stated basis.** Every rule prints whether it is `measured` (with the number from a run in this repo), `hypothesis` (plausible, untested), or `protocol` (the corpus moved, which is not a retrieval claim). When no rule fires it prints `cause unclear` and the checks it ran. I could not find a tool that does this: the ones that explain use an LLM to do it, which cannot tell you what the explanation is worth.
 2. **A question set built without a model.** Every other generator synthesises questions and answers with an LLM, which needs a key, costs money, and produces a question whose answer the same model wrote. Here the answer is taken verbatim from the note before the question exists, so the whole loop runs offline and the same folder always produces the same questions.
 
 ## What it will never catch
@@ -36,7 +36,7 @@ Two things, and neither is a moat:
 - **Answer quality.** No model runs, so nothing here judges whether an answer reads well. It judges whether the note that answers a question still reaches the top of the list, and whether a count is still a count.
 - **A corpus that is wrong.** If the note itself is wrong, the gate is happy. It tests retrieval against the record, not the record against the world.
 - **Scale.** 25 questions on 61 notes is a smoke test sized to run on every push. It is not a benchmark, and a one-question move on 20 dev questions is noise. At 10,000 documents the gate runs in 1.5 s cold and 1.3 s warm, but BM25 itself only scores 0.26 recall@5 there, so a regression has nowhere to fall from and the gate says so.
-- **False alarms.** On the ten-case precision bench it caught every degradation that changed retrieval and raised no false alarm on the five clean moves. One injected change had no effect at that corpus size and is reported as such rather than counted as a catch.
+- **False alarms.** This is the honest gap. The repo has no precision bench: a number would need a corpus and a set of benign edits large enough to measure, and there is not one here, so there is no precision figure rather than a figure without a script behind it.
 
 ## Who should use it
 
