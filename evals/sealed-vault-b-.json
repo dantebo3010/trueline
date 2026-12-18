@@ -1,0 +1,27 @@
+{
+  "count": 20,
+  "digest": "3fd9e7794333ff88bcc28f2f51cc90c604684b81aae749e6e037b4032c3d0978",
+  "ids": [
+    "v001",
+    "v005",
+    "v008",
+    "v015",
+    "v016",
+    "v021",
+    "v026",
+    "v027",
+    "v029",
+    "v030",
+    "v033",
+    "v034",
+    "v037",
+    "v039",
+    "v046",
+    "v050",
+    "v053",
+    "v054",
+    "v056",
+    "v062"
+  ],
+  "rule": "scored once, at the end; never used to choose between arms"
+}

@@ -1,0 +1,473 @@
+"""The four verbs: init, run, gate, explain.
+
+The claim this tool makes is narrow and testable: retrieval rots silently when a
+corpus moves, and a stored baseline plus a named cause catches it before a user
+does. Everything here is offline, dependency-free and deterministic.
+
+State lives in .verbatim/ next to where you run it, never inside the folder being
+indexed: pointing this at a vault must not write a byte into that vault.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import math
+import re
+import shutil
+import statistics
+from datetime import datetime
+from pathlib import Path
+
+from . import dense, qgen, rules
+from .counting import answer as count_answer
+from .ingest import ingest
+from .retrieval import Corpus, search
+
+STATE = Path(".verbatim")
+FAST_ARMS = (("C", "bm25"), ("A", "full context"))
+SLOW_ARMS = (("B", "dense"), ("D", "hybrid rrf"), ("E", "rerank"))
+K = 5
+TOLERANCE = 0.05
+WORD = re.compile(r"[a-z0-9][a-z0-9'_-]{2,}")
+
+
+# ---------------------------------------------------------------- corpus state
+
+def snapshot(folder: str | Path, state: Path = STATE) -> dict:
+    """Ingest the folder into state/corpus and return the documents plus a digest."""
+    folder = Path(folder).expanduser().resolve()
+    if not folder.is_dir():
+        raise SystemExit(f"not a folder: {folder}")
+    out = state / "corpus"
+    if out.exists():
+        shutil.rmtree(out)
+    summary = ingest(folder, out, "L3")
+    raw = (out / "documents.jsonl").read_bytes()
+    docs = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+    return {"docs": docs, "dir": out, "digest": hashlib.sha256(raw).hexdigest()[:12],
+            "summary": summary, "folder": str(folder)}
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in WORD.findall(text.lower())}
+
+
+def _jaccard(a: set[str], b: set[str]) -> float:
+    return len(a & b) / len(a | b) if a | b else 0.0
+
+
+# -------------------------------------------------------------------- scoring
+
+def score(corpus: Corpus, questions: list[dict], arm: str, k: int = K, index=None) -> dict:
+    per, rows, counts = {}, [], []
+    for q in questions:
+        fam = q["family"]
+        if fam == "absent":
+            per[q["id"]] = {"pass": None, "note": "not gated: no model runs here"}
+            continue
+        if fam == "counting":
+            got, how = count_answer(corpus, q["question"])
+            ok = got is not None and got == q["answer"].strip()
+            per[q["id"]] = {"pass": ok, "got": got, "expected": q["answer"], "how": how}
+            counts.append(ok)
+            continue
+        if arm == "B" and index is not None:
+            ranked = [d for d, _ in index.search(q["question"], k)]
+        elif arm == "D" and index is not None:
+            lexical = [d for d, _ in corpus.bm25.search(q["question"], 50)]
+            vecs = [d for d, _ in index.search(q["question"], 50)]
+            ranked = [d for d, _ in dense.rrf([lexical, vecs])][:k]
+        else:
+            ranked = [d for d, _ in search(corpus, arm, q["question"], k=k)]
+        gold = set(q["sources"])
+        rank = next((i for i, d in enumerate(ranked, 1) if d in gold), None)
+        hit = any(q["answer"].lower() in corpus.by_id[d].text.lower()
+                  for d in ranked if d in corpus.by_id)
+        per[q["id"]] = {"pass": bool(rank), "rank": rank, "answer_in_topk": hit, "top": ranked}
+        rows.append(bool(rank))
+    n = len(rows) or 1
+    return {"per": per, "n": len(rows), "passed": sum(1 for r in rows if r),
+            "counting": {"n": len(counts), "passed": sum(1 for c in counts if c)},
+            "recall@k": round(sum(1 for r in rows if r) / n, 3),
+            "answer_in_topk": round(sum(1 for qid, v in per.items() if v.get("answer_in_topk")) /
+                                    max(1, len([v for v in per.values() if "answer_in_topk" in v])), 3)}
+
+
+def arms_available() -> list[tuple[str, str]]:
+    try:
+        import sentence_transformers  # noqa: F401
+        return list(FAST_ARMS) + list(SLOW_ARMS)
+    except Exception:
+        return list(FAST_ARMS)
+
+
+# ------------------------------------------------------------------ questions
+
+def load_questions(state: Path = STATE) -> list[dict]:
+    path = state / "questions.jsonl"
+    if not path.exists():
+        raise SystemExit("no baseline here: run `verbatim init --folder PATH` first")
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def _repo_root() -> Path:
+    r = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("--baseline-ref needs a git repository: run this inside the checkout")
+    return Path(r.stdout.strip())
+
+
+def load_from_ref(ref: str, state: Path = STATE) -> tuple[list[dict], dict]:
+    """Read the baseline and the question set as they are on another ref.
+
+    This is the whole point of a pull-request gate. The branch under review contains
+    the corpus change, and if it also contains a regenerated baseline, comparing the
+    branch against itself passes every time. The baseline has to come from the branch
+    the change is going into.
+    """
+    root = _repo_root()
+    try:
+        rel = Path(state).resolve().relative_to(root)
+    except ValueError:
+        raise SystemExit(f"--state must live inside the repository to read it from {ref}")
+
+    def show(name: str) -> str:
+        r = subprocess.run(["git", "show", f"{ref}:{rel / name}"], capture_output=True, text=True)
+        if r.returncode != 0:
+            detail = (r.stderr.strip().splitlines() or ["not found"])[-1]
+            raise SystemExit(f"cannot read {rel / name} at {ref}: {detail}")
+        return r.stdout
+
+    baseline = json.loads(show("baseline.json"))
+    questions = [json.loads(line) for line in show("questions.jsonl").splitlines() if line.strip()]
+    return questions, baseline
+
+
+def load_baseline(state: Path = STATE) -> dict:
+    path = state / "baseline.json"
+    if not path.exists():
+        raise SystemExit("no baseline here: run `verbatim init --folder PATH` first")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _dev(questions: list[dict], baseline: dict) -> list[dict]:
+    sealed = set(baseline.get("sealed", []))
+    return [q for q in questions if q["id"] not in sealed]
+
+
+# ----------------------------------------------------------------------- init
+
+def init(folder: str, limit: int = 40, state: Path = STATE, force: bool = False,
+         full: bool = False) -> dict:
+    if (state / "baseline.json").exists() and not force:
+        raise SystemExit(f"a baseline already exists in {state}: pass --force to replace it")
+    state.mkdir(parents=True, exist_ok=True)
+    snap = snapshot(folder, state)
+    if not snap["docs"]:
+        raise SystemExit(f"no readable .md or .txt notes under {snap['folder']}")
+    questions = qgen.generate(snap["docs"], limit=limit, seed=snap["digest"])
+    if not questions:
+        raise SystemExit("could not build a question set from this corpus")
+    dev, sealed, split_digest = qgen.split(questions)
+    (state / "questions.jsonl").write_text(
+        "\n".join(json.dumps(q, ensure_ascii=False) for q in questions) + "\n", encoding="utf-8")
+
+    corpus = Corpus(snap["dir"])
+    dev_qs = [q for q in questions if q["id"] in set(dev)]
+    scored = {arm: score(corpus, dev_qs, arm) for arm, _ in FAST_ARMS}
+    embedder = dense.configured()
+    if full and dense.available():
+        index = dense.DenseIndex(corpus)
+        for arm, _ in (("B", "dense"), ("D", "hybrid")):
+            scored[arm] = score(corpus, dev_qs, arm, K, index)
+    baseline = {
+        "created": datetime.now().isoformat(timespec="seconds"),
+        "folder": snap["folder"], "digest": snap["digest"], "docs": len(snap["docs"]),
+        "questions": len(questions), "dev": dev, "sealed": sealed, "split_digest": split_digest,
+        "k": K, "arms": {arm: {"recall@k": s["recall@k"], "passed": s["passed"], "n": s["n"]}
+                         for arm, s in scored.items()},
+        "per_question": scored["C"]["per"], "doc_ids": [d["id"] for d in snap["docs"]],
+        "embedder": embedder,
+        "per_question_full": {arm: scored[arm]["per"] for arm in ("B", "D") if arm in scored},
+    }
+    (state / "baseline.json").write_text(json.dumps(baseline, indent=2), encoding="utf-8")
+    return {"snap": snap, "questions": questions, "baseline": baseline, "scored": scored}
+
+
+# ------------------------------------------------------------------------ run
+
+def run(folder: str, state: Path = STATE, k: int = K, full: bool = False) -> dict:
+    questions, baseline = load_questions(state), load_baseline(state)
+    snap = snapshot(folder, state)
+    corpus = Corpus(snap["dir"])
+    dev_qs = _dev(questions, baseline)
+    results = {}
+    for arm, name in (arms_available() if full else FAST_ARMS):
+        try:
+            results[arm] = score(corpus, dev_qs, arm, k)
+        except ImportError:
+            continue
+    fast = results["C"]
+    return {"snap": snap, "questions": questions, "dev": dev_qs, "baseline": baseline,
+            "results": results, "skipped": [n for a, n in FAST_ARMS + SLOW_ARMS if a not in results],
+            "verdict": _verdict(results), "prescription": _prescription(dev_qs, fast, corpus, snap)}
+
+
+def _verdict(results: dict) -> str:
+    """Say which stack to use, with the number that decided it, and nothing else."""
+    scores = {name: results[arm]["recall@k"] for arm, name in
+              (("C", "bm25"), ("B", "dense"), ("D", "hybrid")) if arm in results}
+    if not scores:
+        return "no arm could run on this machine"
+    singles = {n: s for n, s in scores.items() if n != "hybrid"}
+    best_single = max(singles, key=lambda n: singles[n])
+    if "hybrid" in scores:
+        if scores["hybrid"] >= singles[best_single] - 0.01:
+            return (f"use hybrid ({scores['hybrid']:.2f} recall@{K}): it matches or beats the best single "
+                    f"retriever ({best_single} {singles[best_single]:.2f}) on this corpus, so the second "
+                    f"index pays for itself.")
+        return (f"use {best_single} alone ({singles[best_single]:.2f} recall@{K}) and skip fusion: hybrid "
+                f"scored {scores['hybrid']:.2f}, which is below the best single retriever. Fusion costs "
+                f"recall when one retriever is clearly stronger on this corpus.")
+    return (f"use {best_single} alone ({singles[best_single]:.2f} recall@{K}). The dense arms are not "
+            f"installed on this machine, so this verdict covers lexical retrieval only.")
+
+
+def _prescription(dev_qs: list[dict], fast: dict, corpus: Corpus, snap: dict) -> list[str]:
+    out = []
+    counting = [q for q in dev_qs if q["family"] == "counting"]
+    if counting:
+        cpass = sum(1 for q in counting if fast["per"][q["id"]].get("pass"))
+        if cpass < len(counting):
+            out.append(f"counting: {len(counting) - cpass} of {len(counting)} fail and no ranked list can "
+                       f"count. The scanning tool answers {cpass} of {len(counting)} exactly. Route them.")
+        else:
+            out.append(f"counting: the scanning tool answers {cpass} of {len(counting)} exactly; keep it in "
+                       f"front of retrieval for these, because ranking cannot count.")
+    failed = [q for q in dev_qs if fast["per"][q["id"]].get("pass") is False
+              and q["family"] not in {"counting"}]
+    if failed:
+        lens = [len(d.text.split()) for d in corpus.docs]
+        median = statistics.median(lens) if lens else 0
+        long_gold = 0
+        for q in failed:
+            for gid in q["sources"]:
+                d = corpus.by_id.get(gid)
+                if d and median and len(d.text.split()) > 2 * median:
+                    long_gold += 1
+        if long_gold:
+            out.append(f"length: {long_gold} of the missed notes are more than twice the median note "
+                       f"({int(median)} words). Chunk before indexing.")
+        out.append(f"{len(failed)} retrieval questions miss the note that answers them. The note is in "
+                   f"the corpus, so the ranking is what failed: `verbatim explain <id>` names the mechanism.")
+    dup_qs = []
+    for q in failed:
+        gold = [g for g in q["sources"] if g in corpus.by_id]
+        if not gold:
+            continue
+        gwords = _words(corpus.by_id[gold[0]].text)
+        if any(_jaccard(_words(d.text), gwords) >= 0.5 for d in corpus.docs if d.id != gold[0]):
+            dup_qs.append(q)
+    if dup_qs:
+        r = rules.for_mechanism("near-duplicate dilution")
+        n = len(dup_qs)
+        out.append(f"duplicates: {n} missed note{'s' if n != 1 else ''} "
+                   f"{'have' if n != 1 else 'has'} a near-identical copy in the corpus. {r['fix']} "
+                   f"(basis: {r['basis']}, {r['source']})")
+    if not out:
+        out.append("nothing to fix: every dev question passes on the fast arms.")
+    return out
+
+
+# ----------------------------------------------------------------------- gate
+
+def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERANCE,
+         full: bool = False, baseline_ref: str | None = None, sample: int = 0) -> dict:
+    if baseline_ref:
+        questions, baseline = load_from_ref(baseline_ref, state)
+    else:
+        questions, baseline = load_questions(state), load_baseline(state)
+    snap = snapshot(folder, state)
+    corpus = Corpus(snap["dir"])
+    dev_qs = _dev(questions, baseline)
+    if sample and sample < len(dev_qs):
+        # Deterministic sample: same questions every run, so two runs stay comparable.
+        dev_qs = sorted(dev_qs, key=lambda q: hashlib.sha256(q["id"].encode()).hexdigest())[:sample]
+    base_ids = set(baseline["doc_ids"])
+    added = [d for d in snap["docs"] if d["id"] not in base_ids]
+    removed = [i for i in baseline["doc_ids"] if i not in {d["id"] for d in snap["docs"]}]
+
+    arms: list[tuple[str, str]] = [("C", "bm25")]
+    index = None
+    dense_note = ""
+    if full:
+        if dense.available():
+            index = dense.DenseIndex(corpus)
+            if baseline.get("per_question_full"):
+                arms += [("B", "dense"), ("D", "hybrid")]
+            else:
+                dense_note = ("no dense baseline stored: run `verbatim init --full` once on the model "
+                              "you trust, then gate --full compares against it")
+        else:
+            dense_note = ("the dense arms need a model: `pip install 'verbatim-gate[dense]'` and rerun "
+                          "with --full")
+
+    now = {arm: score(corpus, dev_qs, arm, k, index) for arm, _ in arms}
+
+    failures: list[str] = []
+    deltas: dict[str, dict] = {}
+    for arm, _ in arms:
+        before = baseline["arms"].get(arm, {}).get("recall@k")
+        after = now[arm]["recall@k"]
+        if before is None:
+            continue
+        deltas[arm] = {"before": before, "after": after, "delta": round(after - before, 3)}
+        if after < before - tolerance:
+            failures.append(f"arm {arm} recall@{k} fell {before:.2f} -> {after:.2f}")
+
+    was_embedder, cur_embedder = baseline.get("embedder"), dense.configured()
+    embedder_changed = bool(was_embedder) and was_embedder != cur_embedder
+    if embedder_changed:
+        failures.append(f"embedding model changed: {was_embedder} -> {cur_embedder}")
+
+    by_question: dict[str, tuple[dict, str]] = {}
+    for arm, _ in arms:
+        stored = (baseline["per_question_full"].get(arm, {}) if arm != "C"
+                  else baseline["per_question"])
+        for q in dev_qs:
+            if stored.get(q["id"], {}).get("pass") is True and now[arm]["per"][q["id"]].get("pass") is False:
+                by_question.setdefault(q["id"], (q, arm))
+    regressed = list(by_question.values())
+
+    # A count that moved because the corpus grew is not a regression, it is arithmetic.
+    # It only fails the gate when the move is not explained by what was added: a count
+    # that fell, or one that rose by more than the added documents account for.
+    explained, unexplained = [], []
+    for q, arm in regressed:
+        if q["family"] != "counting":
+            unexplained.append((q, arm))
+            continue
+        try:
+            was_n, now_n = int(q["answer"]), int(now["C"]["per"][q["id"]].get("got") or 0)
+        except (TypeError, ValueError):
+            unexplained.append((q, arm))
+            continue
+        mentions = sum(1 for d in added if _counts(q, d))
+        if now_n >= was_n and (now_n - was_n) <= mentions:
+            explained.append({"id": q["id"], "question": q["question"], "was": was_n,
+                              "now": now_n, "added_mentions": mentions})
+        else:
+            unexplained.append((q, arm))
+    regressed = unexplained
+    if regressed:
+        failures.append(f"{len(regressed)} of {len(dev_qs)} dev questions went from pass to fail")
+
+    order = {"near-duplicate dilution": 0, "term flood": 1, "tag list": 2, "recency": 3, "length": 4,
+             "ranking shift": 5, "note removed": 6, "not retrieved at any k": 7, "answer drift": 8}
+    diagnoses = sorted((diagnose(q, baseline, corpus, snap, now, arm, index) for q, arm in regressed),
+                       key=lambda d: (order.get(d["mechanism"], 9), d["id"]))
+    causes: dict[str, list[dict]] = {}
+    for d in diagnoses:
+        causes.setdefault(d["mechanism"], []).append(d)
+
+    same_corpus = baseline.get("digest") == snap["digest"]
+    headroom = baseline["arms"].get("C", {}).get("recall@k", 0.0)
+    return {"snap": snap, "baseline": baseline, "deltas": deltas, "regressed": regressed,
+            "explained_drift": explained, "headroom": headroom, "sampled": bool(sample),
+            "baseline_ref": baseline_ref, "same_corpus": same_corpus,
+            "diagnoses": diagnoses, "causes": causes, "added": added, "removed": removed,
+            "failed": bool(failures), "failures": failures, "now": now,
+            "questions": questions, "dev": dev_qs, "arms": arms, "dense_note": dense_note,
+            "embedder": {"was": was_embedder, "now": cur_embedder, "changed": embedder_changed}}
+
+
+def diagnose(q: dict, baseline: dict, corpus: Corpus, snap: dict,
+             now: dict | None = None, arm: str = "C", index=None) -> dict:
+    """Name the mechanism behind one question's failure, with the numbers that decide it."""
+    base_per = baseline["per_question"].get(q["id"], {})
+    base_ids = set(baseline["doc_ids"])
+    cur_ids = {d["id"] for d in snap["docs"]}
+
+    if q["family"] == "counting":
+        got, how = count_answer(corpus, q["question"])
+        was = q["answer"].strip()
+        added_hits = sum(1 for d in snap["docs"] if d["id"] not in base_ids
+                         and _counts(q, d))
+        return {"id": q["id"], "question": q["question"], "mechanism": "answer drift", "rule": rules.for_mechanism("answer drift"),
+                "detail": f"the baseline recorded {was}, the corpus now says {got} "
+                          f"({added_hits} notes added since then mention it)",
+                "fix": "re-init deliberately if the change is real; otherwise stop importing copies of notes",
+                "was": was, "now": got}
+
+    gold = [g for g in q["sources"] if g in corpus.by_id]
+    if not gold:
+        return {"id": q["id"], "question": q["question"], "mechanism": "note removed", "rule": rules.for_mechanism("note removed"),
+                "detail": "the note this question was written from is no longer in the corpus",
+                "fix": "restore the note, or retire the question with `verbatim init --force`",
+                "was": base_per.get("rank"), "now": None}
+
+    gid = gold[0]
+    gdoc = corpus.by_id[gid]
+    if arm == "C" or index is None:
+        ranked = [d for d, _ in search(corpus, "C", q["question"], k=max(50, K))]
+    else:
+        ranked = [d for d, _ in index.search(q["question"], 50)]
+    rank = next((i for i, d in enumerate(ranked, 1) if d in set(gold)), None)
+    above = ranked[: (rank - 1)] if rank else ranked[:K]
+    new_above = [corpus.by_id[d] for d in above if d not in base_ids and d in corpus.by_id]
+    qterms = _words(q["question"])
+    gwords = _words(gdoc.text)
+
+    dups = [(d, round(_jaccard(_words(d.text), gwords), 2)) for d in new_above
+            if _jaccard(_words(d.text), gwords) >= 0.5]
+    flood = [(d, round(len(qterms & _words(d.text)) / max(1, len(qterms)), 2)) for d in new_above
+             if len(qterms & _words(d.text)) / max(1, len(qterms)) >= 0.6]
+    longer = [d for d in new_above if len(d.text.split()) > 2 * max(1, len(gdoc.text.split()))]
+    short_packed = [d for d in new_above
+                    if len(d.text.split()) < 0.5 * max(1, len(gdoc.text.split()))
+                    and len(qterms & _words(d.text)) >= 2]
+
+    if dups:
+        shares = ", ".join(f"{s:.0%}" for _, s in dups[:3])
+        mech = "near-duplicate dilution"
+        detail = (f"{len(dups)} documents added since the baseline sit above the gold note and share "
+                  f"{shares} of their words with it")
+    elif flood:
+        shares = ", ".join(f"{s:.0%}" for _, s in flood[:3])
+        mech = "term flood"
+        detail = (f"{len(flood)} added notes contain {shares} of the question's words and answer none "
+                  f"of it; the gold note is now at rank {rank}")
+    elif short_packed:
+        mech = "tag list"
+        detail = (f"{len(short_packed)} added notes are shorter than half the gold note and carry "
+                  f"{len(qterms & _words(short_packed[0].text))} of the question's terms, so a list of "
+                  f"words outranks the note that uses them")
+    elif q["family"] == "recency" and any((d.date or "") > (gdoc.date or "") for d in new_above):
+        mech = "recency"
+        newer = max((d.date or "" for d in new_above), default="")
+        detail = (f"a note dated {newer} now ranks above the gold note from {gdoc.date}, so the answer "
+                  f"to a question about what is current is coming from an older note")
+    elif longer:
+        mech = "length"
+        detail = (f"{len(longer)} added notes are more than twice the length of the gold note and rank "
+                  f"above it; BM25's length normalisation cannot absorb that")
+    else:
+        mech = "unclear"
+        checked = (f"checked {len(new_above)} added documents above the gold note: none shares half its "
+                   f"words with it, none carries 60% of the question's words, none is twice its length")
+        detail = checked if rank else (f"the gold note is in the corpus but does not appear in the top 50 "
+                                       f"(baseline rank {base_per.get('rank')}); {checked}")
+    rule = rules.for_mechanism(mech)
+    return {"id": q["id"], "question": q["question"], "mechanism": mech, "detail": detail,
+            "fix": rule["fix"], "rule": rule, "was": base_per.get("rank"), "now": rank, "gold": gid,
+            "gold_title": gdoc.title, "gold_date": gdoc.date,
+            "above": [(corpus.by_id[d].title, corpus.by_id[d].date, d not in base_ids)
+                      for d in above[:5] if d in corpus.by_id]}
+
+
+def _counts(q: dict, doc: dict) -> bool:
+    m = re.search(r"mention (.+?)\s*$", q["question"], re.I)
+    if not m:
+        return False
+    return m.group(1).strip().strip("?.").lower() in f"{doc['title']} {doc['text']}".lower()

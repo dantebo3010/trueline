@@ -1,0 +1,12 @@
+{
+  "corpus": "fixtures/quotes",
+  "moved": "fixtures/quotes-imported",
+  "why": "a second shape the tool was not designed around: 24 short notes, no identifiers, no numbers, no dates in the prose, so the question set comes out lexical and counting only",
+  "expected": {
+    "init": {"documents": 24, "questions_at_least": 20},
+    "gate_same_corpus": {"exit": 0, "recall_before": 1.0},
+    "gate_moved_corpus": {"exit": 1, "recall_after": 0.86, "causes": ["tag list"]},
+    "explain": {"question_family": "lexical", "mechanism": "tag list"}
+  },
+  "note": "the moved corpus adds one tag note per source note, full of that note's rarest words, and renames one note. That is what a tidy-up does to a vault."
+}

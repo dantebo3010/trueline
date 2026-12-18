@@ -1,0 +1,215 @@
+"""The whole command surface: four verbs, nothing else.
+
+    verbatim init --folder PATH      build the questions, seal a split, store a baseline
+    verbatim run  --folder PATH      the arms, the verdict, the prescription
+    verbatim gate --folder PATH      compare with the baseline, exit 1 on regression
+    verbatim explain ID              which mechanism made one question fail
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import regress
+
+
+def _pct(v: float | None) -> str:
+    return "  -  " if v is None else f"{v:.2f}"
+
+
+def cmd_init(a) -> int:
+    res = regress.init(a.folder, limit=a.questions, state=Path(a.state), force=a.force, full=a.full)
+    b, qs = res["baseline"], res["questions"]
+    print(f"verbatim init  {res['snap']['folder']}")
+    print(f"  {b['docs']} documents, {b['questions']} questions "
+          f"({len(b['dev'])} dev, {len(b['sealed'])} sealed, split {b['split_digest']})")
+    for arm in res["scored"]:
+        s = res["scored"][arm]
+        print(f"  arm {arm}  recall@{b['k']} {_pct(s['recall@k'])}   {s['passed']}/{s['n']} pass")
+    print(f"  baseline stored in {a.state}/baseline.json, digest {b['digest']}")
+    print("\n  next: commit the baseline, then run `verbatim gate` in CI")
+    return 0
+
+
+def cmd_run(a) -> int:
+    r = regress.run(a.folder, state=Path(a.state), k=a.k, full=a.full)
+    snap, base = r["snap"], r["baseline"]
+    print(f"verbatim run  {snap['folder']}")
+    print(f"  {len(snap['docs'])} documents, {len(r['dev'])} dev questions "
+          f"(baseline from {base['created'][:16]}, {base['docs']} documents)")
+    print(f"\n  arm  {'interface':<14} recall@{a.k}  answer in top-{a.k}  fails")
+    for arm, name in regress.FAST_ARMS + regress.SLOW_ARMS:
+        s = r["results"].get(arm)
+        if not s:
+            print(f"  {arm:<4} {name:<14} not run: pass --full with a local embedding model installed")
+            continue
+        fails = s["n"] - s["passed"]
+        print(f"  {arm:<4} {name:<14} {_pct(s['recall@k']):>8}  {_pct(s.get('answer_in_topk')):>14}  "
+              f"{fails}/{s['n']}")
+    c = r["results"]["C"]["counting"]
+    print(f"\n  counting tool  {c['passed']}/{c['n']} exact, without ranking anything")
+    print(f"\n  verdict: {r['verdict']}")
+    print("\n  prescription:")
+    for line in r["prescription"]:
+        print(f"    - {line}")
+    print(f"\n  {len(base['sealed'])} sealed questions untouched; "
+          f"`verbatim gate` compares the next run against this baseline")
+    return 0
+
+
+def cmd_gate(a) -> int:
+    g = regress.gate(a.folder, state=Path(a.state), k=a.k, tolerance=a.tolerance, full=a.full,
+                     baseline_ref=a.baseline_ref, sample=a.sample)
+    snap, base = g["snap"], g["baseline"]
+    if a.json:
+        print(json.dumps({"failed": g["failed"], "deltas": g["deltas"],
+                          "regressed": [d["id"] for d in g["diagnoses"]],
+                          "causes": {k: len(v) for k, v in g["causes"].items()},
+                          "added": len(g["added"]), "removed": len(g["removed"])}, indent=2))
+        return 1 if g["failed"] else 0
+
+    print(f"verbatim gate  {snap['folder']}")
+    src = f" from {g['baseline_ref']}" if g.get("baseline_ref") else ""
+    print(f"  baseline {base['created'][:16]}  {base['docs']} docs  digest {base['digest']}{src}")
+    print(f"  now      {len(snap['docs'])} docs  digest {snap['digest']}  "
+          f"(+{len(g['added'])}, -{len(g['removed'])})")
+    print()
+    names = dict(regress.FAST_ARMS + regress.SLOW_ARMS)
+    for arm, _ in g["arms"]:
+        d = g["deltas"].get(arm)
+        if not d:
+            continue
+        flag = "FAIL" if d["after"] < d["before"] - a.tolerance else "ok"
+        print(f"  arm {arm}  {names.get(arm, arm):<14} recall@{a.k} {d['before']:.2f} -> {d['after']:.2f}   "
+              f"{d['delta']:+.2f}   {flag}")
+    if g.get("headroom", 1.0) < 0.5:
+        print(f"  warning: the baseline itself scores {g['headroom']:.2f} recall@{a.k}, so most questions "
+              f"already fail and the gate can only catch a fall from a pass. Fix retrieval first.")
+    if g.get("sampled"):
+        print(f"  sampled {len(g['dev'])} of the dev questions for time, deterministically")
+    if g["same_corpus"] and not g.get("baseline_ref"):
+        print("  note: the baseline was built from this exact corpus, so nothing has moved. "
+              "On a pull request pass --baseline-ref <base branch>.")
+    if g["dense_note"]:
+        print(f"  {g['dense_note']}")
+    if g["embedder"]["changed"]:
+        print(f"  embedding model {g['embedder']['was']} -> {g['embedder']['now']}")
+    print()
+    if not g["failed"]:
+        print("  no regression: every dev question that passed still passes")
+        return 0
+
+    if g.get("explained_drift"):
+        print(f"  {len(g['explained_drift'])} counting answer(s) moved because the corpus grew, "
+              f"which is arithmetic, not a regression: "
+              + ", ".join(f"{d['was']} to {d['now']} ({d['added_mentions']} added notes mention it)"
+                          for d in g["explained_drift"][:3]))
+        print("  re-baseline deliberately if the new counts are the ones you want to hold")
+        print()
+    if g["regressed"]:
+        print(f"  {len(g['regressed'])} of {len(g['dev'])} dev questions regressed, "
+              f"{len(g['causes'])} causes:")
+        for mech, items in g["causes"].items():
+            first = items[0]
+            print(f"    {len(items):>2}  {mech:<26} {first['detail']}")
+        print("\n  first failure:")
+        first = g["diagnoses"][0]
+        print(f"    {first['id']}  {first['question']}")
+        print(f"    {first['detail']}")
+        print(f"    fix: {first['fix']}")
+        r = first.get("rule") or {}
+        if r:
+            print(f"    basis: {r['basis']} ({r['source']})")
+    else:
+        print("  no question changed state, but the run is not clean:")
+        for f in g["failures"]:
+            print(f"    - {f}")
+    print("\n  exit 1: retrieval regressed against the stored baseline. "
+          "`verbatim explain <id>` for one question.")
+    return 1
+
+
+def cmd_explain(a) -> int:
+    state = Path(a.state)
+    questions = {q["id"]: q for q in regress.load_questions(state)}
+    if a.question_id not in questions:
+        near = [qid for qid in questions if a.question_id.lower() in qid.lower()]
+        raise SystemExit(f"unknown question {a.question_id!r}" + (f"; did you mean {near[0]}?" if near else ""))
+    q = questions[a.question_id]
+    base = regress.load_baseline(state)
+    snap = regress.snapshot(a.folder, state)
+    corpus = regress.Corpus(snap["dir"])
+    d = regress.diagnose(q, base, corpus, snap)
+    was = base["per_question"].get(q["id"], {})
+    print(f"verbatim explain  {q['id']}")
+    print(f"  question  {q['question']}")
+    print(f"  answer    {q['answer'][:160]}")
+    if q.get("sources"):
+        gid = q["sources"][0]
+        doc = corpus.by_id.get(gid)
+        where = f"{doc.title!r} ({doc.date})" if doc else "the note is gone"
+        print(f"  gold      {gid}  {where}")
+    print(f"  baseline  {'pass' if was.get('pass') else 'fail'}  rank {was.get('rank', '-')}")
+    now = d.get("now")
+    print(f"  now       {'rank ' + str(now) if now else 'not retrieved'}")
+    print(f"\n  cause     {d['mechanism']}")
+    print(f"  {d['detail']}")
+    print(f"  fix       {d['fix']}")
+    rule = d.get("rule") or {}
+    if rule:
+        print(f"  basis     {rule['basis']}: {rule['evidence']}")
+        print(f"  source    {rule['source']}")
+    if d.get("above"):
+        print("\n  ranked above the gold note:")
+        for title, dt, is_new in d["above"][:5]:
+            print(f"    {'new ' if is_new else 'old '} {dt}  {title}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="verbatim", description="a regression test for retrieval")
+    ap.add_argument("--state", default=str(regress.STATE), help="where the baseline lives (default .verbatim)")
+    sub = ap.add_subparsers(dest="verb", required=True)
+
+    p = sub.add_parser("init", help="build questions, seal a split, store a baseline")
+    p.add_argument("--folder", required=True)
+    p.add_argument("--questions", type=int, default=40)
+    p.add_argument("--force", action="store_true", help="replace an existing baseline")
+    p.add_argument("--full", action="store_true",
+                   help="also store a dense and hybrid baseline (needs the dense extra)")
+    p.set_defaults(fn=cmd_init)
+
+    p = sub.add_parser("run", help="the arms, the verdict, the prescription")
+    p.add_argument("--folder", required=True)
+    p.add_argument("--k", type=int, default=regress.K)
+    p.add_argument("--full", action="store_true",
+                   help="also run the arms that need a local embedding model (slow, not offline)")
+    p.set_defaults(fn=cmd_run)
+
+    p = sub.add_parser("gate", help="compare with the baseline, exit 1 on regression")
+    p.add_argument("--folder", required=True)
+    p.add_argument("--k", type=int, default=regress.K)
+    p.add_argument("--tolerance", type=float, default=regress.TOLERANCE)
+    p.add_argument("--full", action="store_true",
+                   help="also gate the dense and hybrid arms (needs the dense extra)")
+    p.add_argument("--baseline-ref", default=None,
+                   help="read the baseline and questions from this git ref, e.g. origin/main; "
+                        "required on a pull request, or the branch is compared with itself")
+    p.add_argument("--sample", type=int, default=0,
+                   help="score at most N dev questions, chosen by hash; for very large corpora")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_gate)
+
+    p = sub.add_parser("explain", help="which mechanism made one question fail")
+    p.add_argument("question_id")
+    p.add_argument("--folder", required=True)
+    p.set_defaults(fn=cmd_explain)
+
+    a = ap.parse_args(argv)
+    return a.fn(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

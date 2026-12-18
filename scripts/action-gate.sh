@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# The body of the composite action, kept as a script so the repo's own tests can run it.
+#
+# Inputs come in as environment variables:
+#   INPUT_FOLDER, INPUT_STATE, INPUT_TOLERANCE, INPUT_FULL, INPUT_FAIL_ON_REGRESSION
+#   INPUT_INSTALL  ("true" installs this action's package first)
+# Writes verdict and exit-code to $GITHUB_OUTPUT when it is set, and to stdout always.
+set -uo pipefail
+
+folder="${INPUT_FOLDER:-.}"
+state="${INPUT_STATE:-.verbatim}"
+tolerance="${INPUT_TOLERANCE:-0.05}"
+full="${INPUT_FULL:-false}"
+fail_on_regression="${INPUT_FAIL_ON_REGRESSION:-true}"
+install="${INPUT_INSTALL:-true}"
+baseline_ref="${INPUT_BASELINE_REF:-}"
+# On a pull request the branch carries the corpus change. Compare against the base branch
+# unless the caller says otherwise, or the gate reads a baseline that already contains it.
+if [ -z "$baseline_ref" ] && [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ] && [ -n "${GITHUB_BASE_REF:-}" ]; then
+  baseline_ref="origin/${GITHUB_BASE_REF}"
+fi
+
+if [ "$install" = "true" ]; then
+  python -m pip install --quiet --disable-pip-version-check "${VERBATIM_PACKAGE:-.}"
+fi
+
+args=(--state "$state" gate --folder "$folder" --tolerance "$tolerance")
+if [ "$full" = "true" ]; then
+  args+=(--full)
+fi
+# Only read the baseline from the ref when it is actually there. A state directory that
+# is generated inside the job (not committed on the base branch) has nothing to read, and
+# saying so out loud beats either a hard error or a silent self-comparison.
+if [ -n "$baseline_ref" ]; then
+  if git cat-file -e "${baseline_ref}:${state}/baseline.json" 2>/dev/null; then
+    args+=(--baseline-ref "$baseline_ref")
+  else
+    echo "note: no baseline at ${baseline_ref}:${state}/baseline.json, so this state is not"
+    echo "      committed on the base branch. Comparing against the local baseline instead;"
+    echo "      a pull-request comparison needs the baseline committed where the change lands."
+  fi
+fi
+
+verbatim "${args[@]}"
+code=$?
+
+if [ "$code" -eq 0 ]; then verdict=pass; else verdict=fail; fi
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  {
+    echo "verdict=$verdict"
+    echo "exit-code=$code"
+  } >> "$GITHUB_OUTPUT"
+fi
+echo "verdict=$verdict exit-code=$code"
+
+if [ "$fail_on_regression" = "true" ] && [ "$code" -ne 0 ]; then
+  exit "$code"
+fi
+exit 0

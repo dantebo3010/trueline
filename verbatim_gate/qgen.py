@@ -1,0 +1,234 @@
+"""Build an eval set out of a corpus, with every answer taken from the notes.
+
+Why generate by rule instead of asking a model: a model needs a key, a key costs
+money, and a question whose answer the same model wrote is not a test of retrieval.
+Every question here is derived from the corpus, so the answer exists in a note
+before the question does, and the same folder always produces the same questions.
+
+Five families, each with a deterministic check:
+  identifier   a reference number, or a number with a unit, named by the words in
+               front of it: "what is the timeout in the note about the queue"
+  lexical      the note's most distinctive sentence, asked as "what did I write
+               about X and Y"
+  recency      one subject with two different values in the record; the newest
+               note holds the current answer
+  counting     how many notes mention X, answered by scanning the corpus, never by
+               ranking it
+  absent       a question about something the corpus never mentions
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+import re
+from collections import Counter, defaultdict
+
+TOKEN = re.compile(r"[a-z][a-z0-9'-]{2,}")
+REF = re.compile(r"\b[A-Z]{2,8}-\d{2,6}\b")
+VALUE = re.compile(r"\b\d+(?:[.,]\d+)?\s?(?:k|ms|s|sec|secs|seconds|min|mins|minutes|hours|gb|mb|%|x)\b|\b\d{2,}\b")
+SENT = re.compile(r"(?<=[.!?])\s+")
+
+STOP = set("""the a an and or but if then than that this these those i me my we our you your he she
+it its of to in on for with at by from as is are was were be been being do does did have has had
+not no so very just about what when where which who how why there their them they can could should
+would will may might must also into over under more most some any all each other been being after
+before between during while because still only even every""".split())
+
+# Words that make a bad subject for a "what is the current X" question.
+WEAK = set("""note notes thing things time times day days week weeks year years work works going get
+gets got make makes made take takes took come comes came look looks looked want wants wanted need
+needs needed think thinks thought know knows knew say says said see sees saw one two three first
+last next good bad better worse best worst more less much many lot lots really quite thing""".split())
+
+GENERIC = set("""morning afternoon evening night day days week weeks month months year years hour hours
+minute minutes second seconds one two three four five six seven eight nine ten first second third
+last next page pages line lines note notes copy value values figure figures number numbers percent
+people person thing things way ways part parts side point points bit lot actually really early late
+right left about almost nearly roughly around exactly probably usually maybe often always never""".split())
+
+ABSENT_TERMS = ["sourdough", "beekeeping", "kubernetes", "telescope", "marathon training"]
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
+def _terms(text: str) -> list[str]:
+    return [t for t in TOKEN.findall(text.lower()) if t not in STOP and len(t) >= 4]
+
+
+def _df(docs: list[dict]) -> Counter:
+    df: Counter = Counter()
+    for d in docs:
+        for t in set(_terms(f"{d['title']} {d['text']}")):
+            df[t] += 1
+    return df
+
+
+def _rare(df: Counter, lo: int = 1, hi: int = 4, minlen: int = 5) -> list[str]:
+    return [t for t, c in df.items() if lo <= c <= hi and len(t) >= minlen and t not in WEAK]
+
+
+def _anchor(title: str, df: Counter, fallback: str, n: int = 2) -> str:
+    """Two rare words from the title, so the question names the note without quoting it."""
+    words = [w for w in TOKEN.findall(title.lower()) if w not in STOP]
+    words.sort(key=lambda w: (df.get(w, 0), -len(w)))
+    picked = [w for w in words if df.get(w, 0) <= 6][:n]
+    if not picked:
+        picked = words[:n] or [fallback]
+    return " ".join(picked)
+
+
+def _sentences(text: str) -> list[str]:
+    out = []
+    for raw in SENT.split(text.replace("\n", " ")):
+        s = raw.strip(" -")
+        words = s.split()
+        if 7 <= len(words) <= 40:
+            out.append(s)
+    return out
+
+
+def _nounish(word: str, corpus_text: str) -> bool:
+    """A word the corpus itself uses as a noun: "the timeout is", "timeout:".
+
+    Without this, "the rearranged too" becomes a question. A label that the corpus
+    never treats as a noun is not a thing to ask about.
+    """
+    w = re.escape(word.lower())
+    return bool(re.search(rf"\b(?:the|a|an|my|our|its|their|this|that)\s+{w}\b", corpus_text)
+                or re.search(rf"\b{w}\s*(?:of|for|at|:|equals)\b", corpus_text))
+
+
+def _label_before(sentence: str, value: str, corpus_text: str = "") -> str:
+    """The noun in front of a number: "the ingest timeout is 30 seconds" -> "ingest timeout".
+
+    Words that start with a capital are dropped, which removes names: "Karthik paid
+    84280" is not a question about Karthik, it is a question about an amount.
+    """
+    idx = sentence.find(value)
+    words = re.findall(r"[A-Za-z][A-Za-z-]+", sentence[:idx])[-3:]
+    keep = [w for w in words if w.lower() not in STOP and w[0].islower() and len(w) >= 3]
+    keep = [w for w in keep if w.lower() not in GENERIC]
+    keep = [w for w in keep if not corpus_text or _nounish(w, corpus_text)]
+    if not keep:
+        return ""
+    return keep[-1].lower()
+
+
+def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
+    """Return a deterministic question set for this corpus."""
+    if not docs:
+        return []
+    df = _df(docs)
+    n = len(docs)
+    qs: list[dict] = []
+    seen: set[str] = set()
+    corpus_text = " ".join(f"{d['title']} {d['text']}" for d in docs).lower()
+    order = sorted(docs, key=lambda d: hashlib.sha1((seed + d["id"]).encode()).hexdigest())
+
+    def add(family: str, question: str, answer: str, sources: list[str], **extra) -> None:
+        qs.append({"id": f"q-{family}-{len(qs) + 1:03d}", "family": family,
+                   "question": question, "answer": answer, "sources": sources, **extra})
+
+    # identifier: a reference number, or a number with a unit, named by its label
+    per = 0
+    for d in order:
+        if per >= 8:
+            break
+        body = d["text"]
+        m = REF.search(body)
+        if not m:
+            continue
+        value = m.group(0)  # a reference number, not a bare figure: the label is the word in front
+        if df.get(value.lower(), 0) > 3:
+            continue
+        sent = next((s for s in _sentences(body) if value in s), body)
+        label = _label_before(sent, value, corpus_text)
+        if not label:
+            continue  # no noun in front of the number: the question would name nothing
+        anchor = _anchor(d["title"], df, label)
+        question = f"What is the {label} in the note about {anchor}?"
+        if _norm(question) in seen:
+            continue
+        seen.add(_norm(question))
+        add("identifier", question, value, [d["id"]])
+        per += 1
+
+    # lexical: the note's most distinctive sentence
+    per = 0
+    for d in order:
+        if per >= 8:
+            break
+        best, best_score = None, 0.0
+        for s in _sentences(d["text"]):
+            terms = _terms(s)
+            if len(terms) < 4:
+                continue
+            score = sum(math.log(1 + n / (1 + df.get(t, 0))) for t in set(terms)) / math.sqrt(len(terms))
+            if score > best_score:
+                best, best_score = s, score
+        if not best:
+            continue
+        anchors = sorted({t for t in _terms(best)}, key=lambda t: df.get(t, 0))[:3]
+        if len(anchors) < 2:
+            continue
+        add("lexical", f"What did I write about {anchors[0]} and {anchors[1]}?", best.strip(), [d["id"]])
+        per += 1
+
+    # recency: one subject, two different values, newest wins
+    by_term: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
+    for d in docs:
+        for s in _sentences(d["text"]):
+            for value in VALUE.findall(s):
+                for t in set(_terms(s)):
+                    if df.get(t, 0) <= 3 and len(t) >= 5:
+                        by_term[t].append((d.get("date") or "", d["id"], value))
+    rec = 0
+    for term in sorted(by_term, key=lambda t: hashlib.sha1((seed + t).encode()).hexdigest()):
+        if rec >= 6:
+            break
+        rows = sorted(set(by_term[term]))
+        if len({v for _, _, v in rows}) < 2 or len({i for _, i, _ in rows}) < 2:
+            continue
+        newest_date, newest_id, newest_value = rows[-1]
+        question = f"What is the current {term}?"
+        if _norm(question) in seen:
+            continue
+        seen.add(_norm(question))
+        add("recency", question, newest_value, [newest_id], as_of=newest_date or None)
+        rec += 1
+
+    # counting: a term with a real spread of mentions
+    lo, hi = 3, max(4, n // 6)
+    cands = [t for t, c in df.items() if lo <= c <= hi and len(t) >= 5 and t not in WEAK]
+    cands.sort(key=lambda t: hashlib.sha1((seed + "c" + t).encode()).hexdigest())
+    for term in cands[:8]:
+        count = sum(1 for d in docs if term in f"{d['title']} {d['text']}".lower())
+        add("counting", f"How many notes mention {term}?", str(count), [], method="scan the corpus")
+
+    # absent: the corpus never mentions it
+    for term in ABSENT_TERMS:
+        if len(qs) >= limit:
+            break
+        if term.lower() in corpus_text:
+            continue
+        add("absent", f"What did I decide about {term}?", "not in the corpus", [])
+
+    return qs[:limit]
+
+
+def split(qs: list[dict], sealed_share: float = 0.25) -> tuple[list[str], list[str], str]:
+    """Seal a slice by hash so the split never depends on order or on who is looking."""
+    sealed = [q["id"] for q in qs
+              if int(hashlib.sha256(q["id"].encode()).hexdigest()[:8], 16) % 5 == 0]
+    dev = [q["id"] for q in qs if q["id"] not in sealed]
+    if not sealed or len(sealed) > max(1, len(qs) // 2):
+        sealed, dev = [], [q["id"] for q in qs]
+    digest = hashlib.sha256(json_key(sealed).encode()).hexdigest()[:12]
+    return dev, sealed, digest
+
+
+def json_key(ids: list[str]) -> str:
+    import json
+    return json.dumps(sorted(ids))

@@ -1,0 +1,69 @@
+"""The gate has one job: pass on the corpus it was built from, fail on the one that moved."""
+from __future__ import annotations
+
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DEMO = ROOT / "demo"
+
+
+class GateTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        subprocess.run([sys.executable, str(DEMO / "make_demo.py")], check=True,
+                       stdout=subprocess.DEVNULL, cwd=ROOT)
+        cls.state = ROOT / "tests" / ".verbatim-test"
+        subprocess.run([str(ROOT / "verbatim"), "--state", str(cls.state), "init",
+                        "--folder", str(DEMO / "corpus-v1"), "--force"], check=True,
+                       stdout=subprocess.DEVNULL, cwd=ROOT)
+
+    def gate(self, folder: str) -> int:
+        return subprocess.run([str(ROOT / "verbatim"), "--state", str(self.state), "gate",
+                               "--folder", str(DEMO / folder)], cwd=ROOT,
+                              stdout=subprocess.DEVNULL).returncode
+
+    def test_passes_on_the_baseline_corpus(self) -> None:
+        self.assertEqual(self.gate("corpus-v1"), 0)
+
+    def test_fails_on_the_corpus_that_moved(self) -> None:
+        self.assertEqual(self.gate("corpus-v2"), 1)
+
+
+class SecondShapeTest(unittest.TestCase):
+    """The gate has to work on a corpus it was not designed around, not just the demo."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.state = ROOT / "tests" / ".verbatim-quotes"
+        subprocess.run([str(ROOT / "verbatim"), "--state", str(cls.state), "init",
+                        "--folder", str(ROOT / "fixtures" / "quotes"), "--force"], check=True,
+                       stdout=subprocess.DEVNULL, cwd=ROOT)
+
+    def gate(self, folder: str) -> int:
+        return subprocess.run([str(ROOT / "verbatim"), "--state", str(self.state), "gate",
+                               "--folder", str(ROOT / "fixtures" / folder)], cwd=ROOT,
+                              stdout=subprocess.DEVNULL).returncode
+
+    def test_passes_on_the_corpus_it_was_built_from(self) -> None:
+        self.assertEqual(self.gate("quotes"), 0)
+
+    def test_fails_on_the_tidy_up(self) -> None:
+        self.assertEqual(self.gate("quotes-imported"), 1)
+
+
+class RuleTest(unittest.TestCase):
+    def test_every_rule_declares_its_basis(self) -> None:
+        sys.path.insert(0, str(ROOT))
+        from verbatim_gate.rules import RULES
+        for name, r in RULES.items():
+            self.assertIn(r["basis"], {"measured", "hypothesis", "protocol"}, name)
+            self.assertTrue(r["fix"] and r["evidence"] and r["source"], name)
+        measured = [n for n, r in RULES.items() if r["basis"] == "measured"]
+        self.assertGreaterEqual(len(measured), 3, "the measured rules are the point of the table")
+
+
+if __name__ == "__main__":
+    unittest.main()

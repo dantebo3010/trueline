@@ -1,0 +1,174 @@
+{
+  "created": "2026-12-17T20:31:14",
+  "folder": "/workspace/verbatim-repo/fixtures/quotes",
+  "digest": "b2b7d18c84ec",
+  "docs": 24,
+  "questions": 17,
+  "dev": [
+    "q-lexical-001",
+    "q-lexical-002",
+    "q-lexical-003",
+    "q-lexical-004",
+    "q-lexical-005",
+    "q-lexical-006",
+    "q-lexical-007",
+    "q-counting-010",
+    "q-absent-015",
+    "q-absent-016",
+    "q-absent-017"
+  ],
+  "sealed": [
+    "q-lexical-008",
+    "q-counting-009",
+    "q-counting-011",
+    "q-counting-012",
+    "q-absent-013",
+    "q-absent-014"
+  ],
+  "split_digest": "4cab829be35d",
+  "k": 5,
+  "arms": {
+    "C": {
+      "recall@k": 1.0,
+      "passed": 7,
+      "n": 7
+    },
+    "A": {
+      "recall@k": 0.286,
+      "passed": 2,
+      "n": 7
+    }
+  },
+  "per_question": {
+    "q-lexical-001": {
+      "pass": true,
+      "rank": 1,
+      "answer_in_topk": true,
+      "top": [
+        "d8dd6710531",
+        "d900ffd39a9",
+        "d7b00e28173",
+        "d8f19548090",
+        "dac9b2d1533"
+      ]
+    },
+    "q-lexical-002": {
+      "pass": true,
+      "rank": 2,
+      "answer_in_topk": true,
+      "top": [
+        "d900ffd39a9",
+        "dc7972fe829",
+        "d7b00e28173",
+        "d8f19548090",
+        "dac9b2d1533"
+      ]
+    },
+    "q-lexical-003": {
+      "pass": true,
+      "rank": 1,
+      "answer_in_topk": true,
+      "top": [
+        "d173ef36cc6",
+        "d900ffd39a9",
+        "d7b00e28173",
+        "db181f5bd19",
+        "d8f19548090"
+      ]
+    },
+    "q-lexical-004": {
+      "pass": true,
+      "rank": 1,
+      "answer_in_topk": true,
+      "top": [
+        "d97e4c3fe5e",
+        "d900ffd39a9",
+        "d7b00e28173",
+        "d8f19548090",
+        "dac9b2d1533"
+      ]
+    },
+    "q-lexical-005": {
+      "pass": true,
+      "rank": 1,
+      "answer_in_topk": true,
+      "top": [
+        "dbc26f14077",
+        "d900ffd39a9",
+        "d7b00e28173",
+        "d8f19548090",
+        "dac9b2d1533"
+      ]
+    },
+    "q-lexical-006": {
+      "pass": true,
+      "rank": 1,
+      "answer_in_topk": true,
+      "top": [
+        "dd476f69a8b",
+        "d900ffd39a9",
+        "d7b00e28173",
+        "d8f19548090",
+        "dac9b2d1533"
+      ]
+    },
+    "q-lexical-007": {
+      "pass": true,
+      "rank": 1,
+      "answer_in_topk": true,
+      "top": [
+        "d7b00e28173",
+        "d900ffd39a9",
+        "d8f19548090",
+        "dac9b2d1533",
+        "d8dd6710531"
+      ]
+    },
+    "q-counting-010": {
+      "pass": true,
+      "got": "4",
+      "expected": "4",
+      "how": "count of notes containing 'people'"
+    },
+    "q-absent-015": {
+      "pass": null,
+      "note": "not gated: no model runs here"
+    },
+    "q-absent-016": {
+      "pass": null,
+      "note": "not gated: no model runs here"
+    },
+    "q-absent-017": {
+      "pass": null,
+      "note": "not gated: no model runs here"
+    }
+  },
+  "doc_ids": [
+    "d97e4c3fe5e",
+    "dbc26f14077",
+    "ded2aba96b6",
+    "dad58777ee4",
+    "dc3da4d51f6",
+    "d38de9e7a79",
+    "d8f19548090",
+    "dac9b2d1533",
+    "dc7972fe829",
+    "dd476f69a8b",
+    "d5c9909009d",
+    "d9734bacb41",
+    "db181f5bd19",
+    "d900ffd39a9",
+    "db3d3302932",
+    "d021f7d0246",
+    "d7b00e28173",
+    "d160697283a",
+    "dc7a0f66fad",
+    "d173ef36cc6",
+    "dca30c8d0e9",
+    "d8dd6710531",
+    "d212044ac54",
+    "dcd5f772f60"
+  ],
+  "embedder": "sentence-transformers:BAAI/bge-small-en-v1.5",
+  "per_question_full": {}
+}

@@ -1,0 +1,60 @@
+name: "Verbatim retrieval gate"
+description: "Fail the build when retrieval regressed against a stored baseline, and name the cause."
+author: "Phanindra Sai Bollarapu"
+branding:
+  icon: "shield"
+  color: "purple"
+
+inputs:
+  folder:
+    description: "The notes or documents folder to index."
+    required: false
+    default: "."
+  state:
+    description: "Where the baseline lives. Must be committed for the comparison to mean anything."
+    required: false
+    default: ".verbatim"
+  tolerance:
+    description: "Allowed drop in recall before the gate fails."
+    required: false
+    default: "0.05"
+  full:
+    description: "Also gate the dense and hybrid arms. Needs the dense extra and a dense baseline."
+    required: false
+    default: "false"
+  fail-on-regression:
+    description: "Fail the step on regression. Set false to read the verdict and decide yourself."
+    required: false
+    default: "true"
+  baseline-ref:
+    description: "Read the baseline from this git ref, e.g. origin/main. Defaults to origin/<base branch> on a pull request."
+    required: false
+    default: ""
+  install:
+    description: "Install this action's package before running. Set false if it is already on PATH."
+    required: false
+    default: "true"
+
+outputs:
+  verdict:
+    description: "pass or fail"
+    value: ${{ steps.gate.outputs.verdict }}
+  exit-code:
+    description: "The gate's exit code, 0 or 1"
+    value: ${{ steps.gate.outputs.exit-code }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: gate
+      shell: bash
+      env:
+        INPUT_FOLDER: ${{ inputs.folder }}
+        INPUT_STATE: ${{ inputs.state }}
+        INPUT_TOLERANCE: ${{ inputs.tolerance }}
+        INPUT_FULL: ${{ inputs.full }}
+        INPUT_FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+        INPUT_INSTALL: ${{ inputs.install }}
+        INPUT_BASELINE_REF: ${{ inputs.baseline-ref }}
+        VERBATIM_PACKAGE: ${{ github.action_path }}
+      run: bash "${{ github.action_path }}/scripts/action-gate.sh"

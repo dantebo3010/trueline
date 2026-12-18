@@ -1,0 +1,62 @@
+$ python demo/make_demo.py
+corpus-v1: 61 notes
+corpus-v2: 110 documents, 30 restatements of 5 notes, 20 meeting notes, 1 removed
+
+$ verbatim init --folder demo/corpus-v1
+verbatim init  demo/corpus-v1
+  61 documents, 28 questions (23 dev, 5 sealed, split 0445ff53264b)
+  arm C  recall@5 1.00   12/12 pass
+  arm A  recall@5 0.08   1/12 pass
+  baseline stored in demo/.verbatim/baseline.json, digest 61b4aec97a42
+
+  next: commit the baseline, then run `verbatim gate` in CI
+
+$ verbatim gate --folder demo/corpus-v1
+verbatim gate  demo/corpus-v1
+  baseline 2026-12-17T15:09  61 docs  digest 61b4aec97a42
+  now      61 docs  digest 61b4aec97a42  (+0, -0)
+
+  arm C  bm25           recall@5 1.00 -> 1.00   +0.00   ok
+
+  no regression: every dev question that passed still passes
+
+$ verbatim gate --folder demo/corpus-v2
+verbatim gate  demo/corpus-v2
+  baseline 2026-12-17T15:09  61 docs  digest 61b4aec97a42
+  now      110 docs  digest c21d92dc7c2e  (+50, -1)
+
+  arm C  bm25           recall@5 1.00 -> 0.75   -0.25   FAIL
+
+  7 of 23 dev questions regressed, 3 causes:
+     1  near-duplicate dilution    6 documents added since the baseline sit above the gold note and share 58%, 58%, 58% of their words with it
+     2  term flood                 6 added notes contain 75%, 75%, 75% of the question's words and answer none of it; the gold note is now at rank 8
+     4  answer drift               the baseline recorded 3, the corpus now says 9 (6 notes added since then mention it)
+
+  first failure:
+    q-lexical-009  What did I write about wants and legal?
+    6 documents added since the baseline sit above the gold note and share 58%, 58%, 58% of their words with it
+    fix: dedupe on ingest, keeping the newest copy of a near-identical note
+    basis: measured (docs/writeup.md, the thread-collapse negative result)
+
+  exit 1: retrieval regressed against the stored baseline. `verbatim explain <id>` for one question.
+
+$ verbatim explain q-lexical-009 --folder demo/corpus-v2
+verbatim explain  q-lexical-009
+  question  What did I write about wants and legal?
+  answer    Log retention is 30 days, and legal wants 90.
+  gold      d47be4111b3  'Log retention notes' (2024-02-27)
+  baseline  pass  rank 1
+  now       rank 7
+
+  cause     near-duplicate dilution
+  6 documents added since the baseline sit above the gold note and share 58%, 58%, 58% of their words with it
+  fix       dedupe on ingest, keeping the newest copy of a near-identical note
+  basis     measured: the ranking-time version of this fix was tried and failed: collapsing near-identical threads after ranking did not recover recall, so the fix has to happen before indexing
+  source    docs/writeup.md, the thread-collapse negative result
+
+  ranked above the gold note:
+    new  2026-12-19  Log retention notes
+    new  2026-12-20  Log retention notes
+    new  2026-12-21  Log retention notes
+    new  2026-12-22  Log retention notes
+    new  2026-12-23  Log retention notes

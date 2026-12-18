@@ -1,0 +1,29 @@
+# Nothing in here is ever committed. The vault never enters this repo.
+corpus/
+models/
+results/cache/
+results/*.json
+!results/.gitkeep
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+tests/fixture-corpus/
+tests/vault-s/
+tests/vault-s-questions.yaml
+tests/vault-s-ground-truth.json
+corpus-*/
+tests/vault-b/
+tests/shapes/
+
+# baselines written by the tool and the tests
+.verbatim/
+.verbatim-*/
+demo/.verbatim/
+fixtures/.verbatim*/
+tests/.verbatim*/
+fixtures/baseline/corpus/
+
+# build artifacts
+build/
+*.egg-info/
