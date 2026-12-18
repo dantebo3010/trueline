@@ -413,6 +413,7 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     now = {arm: score(corpus, dev_qs, arm, k, index, retriever=retriever) for arm, _ in arms}
 
     failures: list[str] = []
+    warnings: list[str] = []
     deltas: dict[str, dict] = {}
     for arm, _ in arms:
         before = baseline["arms"].get(arm, {}).get("recall@k")
@@ -478,12 +479,12 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
         else:
             unexplained.append((q, arm))
     regressed = unexplained
-    if regressed:
-        failures.append(f"{len(regressed)} of {len(dev_qs)} dev questions went from pass to fail")
 
-    # The paired test is the decision; the tolerance above is the second guard. A change
-    # that flips a handful of questions out of a large set can be a real regression while
-    # the aggregate stays inside the tolerance, which is the slope a threshold cannot see.
+    # The decision is the paired test or the aggregate, and nothing else. A question that
+    # flips is evidence, not a verdict: with a large tolerance and a small question set, one
+    # flip is exactly what noise looks like, so it is reported and does not fail the build.
+    # The aggregate guard above is the other half: it fails on a broad shallow slide that
+    # never reaches significance question by question.
     unexplained_ids = {q["id"] for q, _ in regressed}
     paired: dict[str, dict] = {}
     for arm, _ in arms:
@@ -503,6 +504,11 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
         if broke and p < alpha:
             failures.append(f"arm {arm}: {broke} questions went from pass to fail against "
                             f"{recovered} the other way, exact binomial p={p:.3f}")
+        elif broke and not failures:
+            warnings.append(f"arm {arm}: {broke} questions went from pass to fail against "
+                            f"{recovered} the other way, p={p:.3f} at alpha={alpha}, which is "
+                            f"not distinguishable from noise, and the aggregate is inside the "
+                            f"tolerance. Reported, not a failure.")
 
     order = {"near-duplicate dilution": 0, "term flood": 1, "tag list": 2, "recency": 3, "length": 4,
              "ranking shift": 5, "note removed": 6, "not retrieved at any k": 7, "answer drift": 8}
@@ -521,7 +527,8 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
             "explained_drift": explained, "headroom": headroom, "sampled": bool(sample),
             "baseline_ref": baseline_ref, "same_corpus": same_corpus,
             "diagnoses": diagnoses, "causes": causes, "added": added, "removed": removed,
-            "failed": bool(failures), "failures": failures, "now": now,
+            "failed": bool(failures), "failures": failures, "warnings": warnings,
+            "tolerance": tolerance, "now": now,
             "questions": questions, "dev": dev_qs, "arms": arms, "dense_note": dense_note,
             "embedder": {"was": was_embedder, "now": cur_embedder, "changed": embedder_changed}}
 

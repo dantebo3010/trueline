@@ -35,7 +35,7 @@ Two things, and neither is a moat:
 - **A dense-only regression.** The default gate is lexical. It catches an embedding-model swap by fingerprint, but not a model that is quietly different under the same name, and not a dense arm degrading for its own reasons. That needs `--full` and a model.
 - **Answer quality.** No model runs, so nothing here judges whether an answer reads well. It judges whether the note that answers a question still reaches the top of the list, and whether a count is still a count.
 - **A corpus that is wrong.** If the note itself is wrong, the gate is happy. It tests retrieval against the record, not the record against the world.
-- **Scale.** 28 questions on 61 notes is a smoke test sized to run on every push. It is not a benchmark, and a two-point move on 23 dev questions is noise. At 10,000 documents the gate runs in 1.5 s cold and 1.3 s warm, but BM25 itself only scores 0.26 recall@5 there, so a regression has nowhere to fall from and the gate says so.
+- **Scale.** 25 questions on 61 notes is a smoke test sized to run on every push. It is not a benchmark, and a one-question move on 20 dev questions is noise. At 10,000 documents the gate runs in 1.5 s cold and 1.3 s warm, but BM25 itself only scores 0.26 recall@5 there, so a regression has nowhere to fall from and the gate says so.
 - **False alarms.** On the ten-case precision bench it caught every degradation that changed retrieval and raised no false alarm on the five clean moves. One injected change had no effect at that corpus size and is reported as such rather than counted as a catch.
 
 ## Who should use it
@@ -49,8 +49,8 @@ repo rather than asserted:
 
 - **The decision is a paired test, not only a threshold.** `gate` runs McNemar's exact test
   on the questions that changed state and keeps the 5% aggregate drop as a second guard.
-  On the wide synthetic corpus a change that breaks seven of 205 dev questions, recall
-  down 4.0%, passes the percentage guard and fails the paired test at p=0.008
+  On the wide synthetic corpus a change that breaks six of 205 dev questions, recall
+  down 4.0%, passes the percentage guard and fails the paired test at p=0.016
   (`python -m tools.show_gap`). Among the tools in the table, the ones that gate on a
   stored baseline use a floor or a drop threshold; the ones with statistics use them to
   compare experiments rather than to decide a build.

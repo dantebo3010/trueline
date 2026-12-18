@@ -77,10 +77,14 @@ def trueline_init(folder: str, state: str = ".trueline", full: bool = False) -> 
     "Compare a corpus with its stored baseline. Exits non-zero and names the cause when "
     "retrieval got worse, which is the check to run after changing a chunker, an index or "
     "the corpus itself."))
-def trueline_gate(folder: str, state: str = ".trueline", fast: bool = True,
+def trueline_gate(folder: str, state: str = ".trueline", full: bool | None = None,
                   baseline_ref: str | None = None, sample: int = 0) -> str:
+    """Gate a folder. `full` is the same tri-state the CLI has: None is auto, which gates
+    every arm the machine can run, so the MCP answer and the CLI answer are the same run."""
     argv = ["--state", state, "gate", "--folder", folder]
-    if fast:
+    if full is True:
+        argv.append("--full")
+    elif full is False:
         argv.append("--fast")
     if baseline_ref:
         argv += ["--baseline-ref", baseline_ref]

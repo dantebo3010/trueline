@@ -132,6 +132,8 @@ def cmd_gate(a) -> int:
               f"instrument, so the comparison below is not a regression.")
     if g.get("sampled"):
         print(f"  sampled {len(g['dev'])} of the dev questions for time, deterministically")
+    for w in g.get("warnings") or []:
+        print(f"  warning: {w}")
     if g["same_corpus"] and not g.get("baseline_ref"):
         print("  note: the baseline was built from this exact corpus, so nothing has moved. "
               "On a pull request pass --baseline-ref <base branch>.")
@@ -147,7 +149,11 @@ def cmd_gate(a) -> int:
         print(f"  embedding model {g['embedder']['was']} -> {g['embedder']['now']}")
     print()
     if not g["failed"]:
-        print("  no regression: every dev question that passed still passes")
+        if g.get("warnings"):
+            print("  no regression the guards can tell from noise; the warning above says "
+                  "what flipped")
+        else:
+            print("  no regression: every dev question that passed still passes")
         return 0
 
     if g.get("explained_drift"):

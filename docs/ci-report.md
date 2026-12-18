@@ -60,9 +60,9 @@ Corpus: 61 documents at the baseline, 110 now (+50, -1).
 
 | arm | before | now | change |
 |---|---|---|---|
-| C bm25 | 1.00 | 0.75 | -0.25 |
+| C bm25 | 1.00 | 0.90 | -0.10 |
 
-Paired test, arm C: 3 broke, 0 recovered of 3 changed questions, p=0.125.
+Paired test, arm C: 1 broke, 0 recovered of 1 changed questions, p=0.500.
 
 **`q-lexical-009`** What did I write about legal and wants?
 - cause: near-duplicate dilution

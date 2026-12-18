@@ -1,9 +1,7 @@
-# Nothing in here is ever committed. The vault never enters this repo.
+# Nothing in here is ever committed.
 corpus/
 models/
 results/cache/
-results/*.json
-!results/.gitkeep
 .venv/
 __pycache__/
 *.pyc

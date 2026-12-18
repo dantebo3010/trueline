@@ -9,7 +9,6 @@ Usage:
 """
 from __future__ import annotations
 
-import argparse
 import json
 import math
 import re
@@ -123,44 +122,3 @@ def markdown(res: dict) -> str:
     o = res["overall"]
     out.append(f"| **all** | {o['n']} | {o['recall@5']:.2f} | {o['recall@10']:.2f} | {o['mrr']:.2f} | {o['ndcg@10']:.2f} |")
     return "\n".join(out)
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--corpus", default="corpus")
-    ap.add_argument("--questions", default="evals/questions.yaml")
-    ap.add_argument("--arm", default="C")
-    ap.add_argument("--k", type=int, default=10)
-    ap.add_argument("--out", default=None)
-    ap.add_argument("--split", default="dev", choices=["dev", "sealed", "all"],
-                    help="dev is the default; sealed questions are scored once, at the end")
-    ap.add_argument("--unseal", action="store_true",
-                    help="allow scoring the sealed split; log the run, because using it twice makes it dev")
-    a = ap.parse_args()
-    qs = parse_questions(Path(a.questions))
-    sealed_ids = set()
-    sp = Path("evals/sealed.json")
-    if sp.exists():
-        sealed_ids = set(json.loads(sp.read_text())["ids"])
-    if a.split == "sealed" and not a.unseal:
-        raise SystemExit("sealed split is sealed: pass --unseal to score it, once")
-    if a.split == "dev":
-        qs = [q for q in qs if q.get("id") not in sealed_ids]
-    elif a.split == "sealed":
-        qs = [q for q in qs if q.get("id") in sealed_ids]
-    if a.split == "sealed":
-        log = Path("results/sealed-runs.log")
-        log.parent.mkdir(parents=True, exist_ok=True)
-        with log.open("a") as fh:
-            fh.write(f"{a.arm} {a.corpus} {len(qs)} questions\n")
-    res = run(Path(a.corpus), qs, a.arm, a.k)
-    out = Path(a.out or f"results/arm-{a.arm}.json")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(res, indent=2), encoding="utf-8")
-    print(markdown(res))
-    print(f"\n{len(res['rows'])} scored questions, {len(qs) - len(res['rows'])} unanswerable or unfilled")
-    print(f"written: {out}")
-
-
-if __name__ == "__main__":
-    main()

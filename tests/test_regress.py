@@ -61,6 +61,52 @@ class SecondShapeTest(unittest.TestCase):
         self.assertEqual(self.gate("quotes-imported"), 1)
 
 
+class FixtureCountsTest(unittest.TestCase):
+    """The README quotes these four rows. A generator change must fail here, not there."""
+
+    EXPECTED = {
+            "code": {
+                    "documents": 6,
+                    "questions": 11,
+                    "dev": 10,
+                    "sealed": 1
+            },
+            "transcripts": {
+                    "documents": 3,
+                    "questions": 11,
+                    "dev": 10,
+                    "sealed": 1
+            },
+            "pdf": {
+                    "documents": 2,
+                    "questions": 7,
+                    "dev": 7,
+                    "sealed": 0
+            },
+            "quotes": {
+                    "documents": 24,
+                    "questions": 17,
+                    "dev": 11,
+                    "sealed": 6
+            }
+    }
+
+    def test_each_fixture_derives_the_recorded_number_of_questions(self) -> None:
+        for name, want in self.EXPECTED.items():
+            with self.subTest(fixture=name):
+                state = ROOT / "tests" / f".trueline-count-{name}"
+                subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
+                                "--folder", str(ROOT / "fixtures" / name), "--force"],
+                               check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+                questions = [json.loads(l) for l in
+                             (state / "questions.jsonl").read_text().splitlines() if l.strip()]
+                baseline = json.loads((state / "baseline.json").read_text())
+                self.assertEqual(baseline["docs"], want["documents"], name)
+                self.assertEqual(len(questions), want["questions"], name)
+                self.assertEqual(len(baseline["dev"]), want["dev"], name)
+                self.assertEqual(len(baseline["sealed"]), want["sealed"], name)
+
+
 class ExpectedFixtureTest(unittest.TestCase):
     """fixtures/expected.json is a claim, and this is the check that keeps it one."""
 
@@ -88,6 +134,30 @@ class ExpectedFixtureTest(unittest.TestCase):
         self.assertAlmostEqual(body["deltas"]["C"]["after"],
                                expected["gate_moved_corpus"]["recall_after"], places=2)
         self.assertEqual(sorted(body["causes"]), sorted(expected["gate_moved_corpus"]["causes"]))
+
+
+class ReportAgreesWithTerminalTest(unittest.TestCase):
+    """The report is built from the same result the terminal prints, so they cannot differ."""
+
+    def test_the_verdict_and_the_tolerance_are_the_same_in_both(self) -> None:
+        state = ROOT / "tests" / ".trueline-agree"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
+                        "--folder", str(DEMO / "corpus-v1"), "--force"],
+                       check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+        for extra, expected in (([], 1), (["--tolerance", "1.0"], 0)):
+            with self.subTest(args=extra):
+                html = ROOT / "tests" / ".agree.html"
+                terminal = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
+                                           "--folder", str(DEMO / "corpus-v2"), "--fast",
+                                           "--report", str(html), *extra],
+                                          cwd=ROOT, capture_output=True, text=True)
+                self.assertEqual(terminal.returncode, expected, terminal.stdout)
+                page = html.read_text()
+                said_failed = ">Failed<" in page
+                self.assertEqual(said_failed, expected == 1,
+                                 "the page and the exit code disagree")
+                if expected == 0:
+                    self.assertIn(">Passed<", page)
 
 
 class ReportTest(unittest.TestCase):
@@ -157,7 +227,8 @@ class McpServerTest(unittest.TestCase):
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
         # the tool runs the CLI with these arguments; the CLI with the same arguments must
         # produce the same text, which is the claim "one code path" makes
-        out = tool_gate(folder=str(DEMO / "corpus-v2"), state=str(state), fast=True)
+        # full=False is the CLI's --fast, and the default is auto on both sides
+        out = tool_gate(folder=str(DEMO / "corpus-v2"), state=str(state), full=False)
         cli = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
                               "--folder", str(DEMO / "corpus-v2"), "--fast"],
                              cwd=ROOT, capture_output=True, text=True)

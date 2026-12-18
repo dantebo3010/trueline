@@ -46,7 +46,7 @@ minutes. It would have bought a fraction of a second and added recall risk to th
 the tool exists to measure.
 
 ### An MCP server, so an agent can gate its own change
-The four verbs are MCP tools over stdio (`pip install 'trueline-gate[mcp]'`, `trueline-mcp`),
+The four verbs are MCP tools over stdio (`pip install '.[mcp]'` from a clone, then `trueline-mcp`),
 each running the CLI as a subprocess so there is one code path and the MCP answer is the CLI
 answer. A test asserts that equality. The worked run in `docs/mcp.md` is
 `python -m tools.mcp_demo`: gate fails on the moved corpus, explain names the mechanism and
@@ -73,8 +73,8 @@ gate never calls it.
 The tree carried two projects: this four-verb gate and an older multi-arm eval harness.
 The harness is removed (fourteen modules, eight tools, two scripts that called a `src`
 package that never existed, `requirements.txt` and the devcontainer that pulled torch,
-`configs/models.yaml`, the hand-written question set in `evals/`, `docs/writeup.md`, and a
-stale `results/report.html`), and `docs/decisions.md` and `docs/novelty-audit.md` left
+`configs/models.yaml`, the hand-written question set in `evals/`, a write-up describing arms that
+no longer exist, and a stale `results/report.html`), and `docs/decisions.md` and `docs/novelty-audit.md` left
 before anything else because they measured a private vault and read as notes to self.
 What survives is what the gate depends on: the four arms (BM25, dense, hybrid, rerank), the
 nine mechanisms in `rules.py`, and the counting-drift rule.

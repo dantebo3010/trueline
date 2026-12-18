@@ -1,10 +1,12 @@
 name: release
 
-# Publishing needs a PyPI trusted publisher configured for this repository and the
-# `pypi` environment below. Until that exists, run this workflow by hand with
-# `publish: false`: it builds the wheel and the sdist, checks the metadata, installs
-# the wheel in a clean environment and runs the gate, then leaves the artifacts for
-# inspection without touching PyPI.
+# The build job runs on every tag and on demand: it builds the wheel and the sdist, checks
+# the metadata with twine, installs the wheel into a clean virtualenv and runs the demo gate
+# from it, then keeps the artifacts. That part needs nothing from PyPI.
+#
+# The publish job is off unless dispatched with `publish: true`, because publishing needs a
+# PyPI trusted publisher configured for this repository and the `pypi` environment below,
+# and that has not happened yet. A tag therefore produces a green run, not a red one.
 on:
   push:
     tags: ["v*"]
@@ -46,7 +48,11 @@ jobs:
 
   publish:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+    # Off by default: a tag must not produce a red run while no PyPI trusted publisher
+    # exists for this repository. A tag is a version marker until publishing is switched
+    # on, which is done by dispatching this workflow with `publish: true` and by
+    # configuring the trusted publisher on PyPI first.
+    if: inputs.publish
     runs-on: ubuntu-latest
     environment:
       name: pypi

@@ -48,36 +48,3 @@ def answer_one(corpus: Corpus, arm: str, q: dict, k: int = 5, floor: float = 0.3
     doc_id = ranked[0][0]
     return {"id": q["id"], "text": f"{sent} [{doc_id}]", "cited": [doc_id], "refused": False,
             "score": round(score, 3)}
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--corpus", default="corpus-L1")
-    ap.add_argument("--arm", default="D")
-    ap.add_argument("--questions", default="evals/questions.yaml")
-    ap.add_argument("--split", default="dev", choices=["dev", "sealed", "all"])
-    ap.add_argument("--unseal", action="store_true")
-    ap.add_argument("--k", type=int, default=5)
-    ap.add_argument("--out", default=None)
-    a = ap.parse_args()
-    qs = parse_questions(Path(a.questions))
-    sp = Path("evals/sealed.json")
-    sealed = set(json.loads(sp.read_text())["ids"]) if sp.exists() else set()
-    if a.split == "sealed" and not a.unseal:
-        raise SystemExit("sealed split is sealed: pass --unseal to score it, once")
-    if a.split == "dev":
-        qs = [q for q in qs if q["id"] not in sealed]
-    elif a.split == "sealed":
-        qs = [q for q in qs if q["id"] in sealed]
-        with Path("results/sealed-runs.log").open("a") as fh:
-            fh.write(f"answers {a.arm} {a.corpus} {len(qs)}\n")
-    corpus = Corpus(a.corpus)
-    rows = [answer_one(corpus, a.arm, q, a.k) for q in qs]
-    out = Path(a.out or f"results/answers-{a.arm}-{a.split}.json")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(rows, indent=2), encoding="utf-8")
-    print(f"{len(rows)} answers -> {out}")
-
-
-if __name__ == "__main__":
-    main()

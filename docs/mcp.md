@@ -74,11 +74,11 @@ trueline gate  demo/corpus-v2
   baseline 2026-12-18T09:20  61 docs  digest 61b4aec97a42
   now      110 docs  digest c21d92dc7c2e  (+50, -1)
 
-  arm C  bm25           recall@5 1.00 -> 0.75   -0.25   FAIL
+arm C  bm25           recall@5 1.00 -> 0.90   -0.10   FAIL
 
-  paired  arm C  3 broke, 0 recovered of 3 questions that changed state  p=0.125 (alpha 0.05)  not distinguishable from noise
+paired  arm C  1 broke, 0 recovered of 1 questions that changed state  p=0.500 (alpha 0.05)  not distinguishable from noise
 
-  3 of 23 dev questions regressed, 2 causes:
+1 of 20 dev questions regressed, 1 causes::
 
 $ trueline_explain q-lexical-009 --folder demo/corpus-v2
 

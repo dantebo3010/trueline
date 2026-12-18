@@ -34,7 +34,12 @@ aggregate guard (5% tolerance): drop +0.040 -> pass
 paired test (alpha 0.05):       p=0.016 -> FAIL
 ```
 
-The paired test is McNemar's exact test on the questions that changed state: if the change were noise, each flip would be a coin, so six flips one way and none the other is not noise. That is the whole idea. A threshold asks whether the average moved enough. This asks whether the change is distinguishable from chance on the same questions, and then names what broke.
+The decision is two guards, and either one fails the build:
+
+- **the paired test**: McNemar's exact test on the questions that changed state. If the change were noise, each flip would be a coin, so six flips one way and none the other is not noise;
+- **the aggregate**: a drop in recall beyond `--tolerance` (5% by default), which catches a broad shallow slide that never reaches significance on any single question.
+
+A question that flips is evidence, not a verdict. If neither guard fires, the gate passes and prints a warning naming what flipped, because one flip out of twenty is exactly what noise looks like. That is the whole idea: a threshold asks whether the average moved enough, a test asks whether the change is distinguishable from chance on the same questions, and the gate uses both.
 
 The corpus generator behind that example is in the repo (`tools/make_wide.py`): synthetic, fixed seed, a stated model of what a corpus is. The numbers above are from a run.
 
@@ -93,12 +98,15 @@ Demo corpora, `python demo/make_demo.py`: 61 dated notes, then the same journal 
 | corpus | documents | recall@5 | gate | what it named |
 |---|---|---|---|---|
 | `demo/corpus-v1`, the baseline | 61 | 1.00 | exit 0 | nothing moved |
-| `demo/corpus-v2`, after the bad import | 110 | 1.00 → 0.90 | exit 1 | 1 of 20 dev questions regressed, cause near-duplicate dilution. The paired test on a single flip gives p=0.500, so the aggregate guard is what fails this one; that is what the second guard is for, and the wide corpus above is the case where the paired test is the one that fires |
+| `demo/corpus-v2`, after the bad import | 110 | 1.00 → 0.90 | exit 1 | 1 of 20 dev questions regressed, cause near-duplicate dilution. The paired test on a single flip gives p=0.500, so the aggregate guard is what fails this one. Run it with `--tolerance 1.0` and it passes with a warning naming the flip, which is the behaviour the two guards are for |
 | `fixtures/quotes` → `fixtures/quotes-imported`, a second corpus shape | 24 → 72 | 1.00 → 0.86 | exit 1 | the tool names no mechanism for this one and says `unclear` instead of guessing |
 
 `fixtures/quotes`, a second shape: 24 short notes with no identifiers and no dates, 17 questions (11 dev, 6 sealed), recall@5 1.00, exit 0. The imported variant adds one tag note and one summary note per source note: recall falls to 0.86, exit 1, cause `unclear`, and the tool says so rather than guessing.
 
-Full-arm numbers, on a synthetic 174-note corpus with 24 ground-truth questions, CPU only: dense 0.32, BM25 0.41, hybrid RRF 0.46, hybrid plus cross-encoder rerank 0.19 recall@5. The reranker losing to plain BM25 is the finding the writeup in `docs/` is about, and it is reported as a negative result rather than tuned away.
+Four arms, one corpus, one question set: `trueline run --folder <corpus> --full` prints the table for
+whatever corpus you point it at, and that is the only place those numbers live. There is no committed
+full-arm table in this README because the corpus it would describe is not in the repo, and a number
+without its corpus is not a measurement.
 
 ## Point it at your own notes
 
@@ -258,7 +266,7 @@ trueline explain  q-lexical-009
   6 documents added since the baseline sit above the gold note and share 58%, 58%, 58% of their words with it
   fix       dedupe on ingest, keeping the newest copy of a near-identical note
   basis     measured: the ranking-time version of this fix was tried and failed: collapsing near-identical threads after ranking did not recover recall, so the fix has to happen before indexing
-  source    docs/writeup.md, the thread-collapse negative result
+  source    the thread-collapse negative result, recorded in the rule table
 
   ranked above the gold note:
     new  2026-12-19  Log retention notes
@@ -312,13 +320,14 @@ number rather than an adjective:
 
 | fixture | documents | questions the gate derives | dev / sealed |
 |---|---|---|---|
-| `fixtures/code` (Python, JS, Go, Rust, SQL, shell) | 6 | 12 | 10 / 2 |
-| `fixtures/transcripts` (three standups, three speakers each) | 3 | 15 | 12 / 3 |
+| `fixtures/code` (Python, JS, Go, Rust, SQL, shell) | 6 | 11 | 10 / 1 |
+| `fixtures/transcripts` (three standups, three speakers each) | 3 | 11 | 10 / 1 |
 | `fixtures/pdf` (two printed runbooks) | 2 | 7 | 7 / 0 |
 | `fixtures/quotes` (a second shape: short notes, no dates in prose) | 24 | 17 | 11 / 6 |
 
 `python -m tools.make_formats` regenerates the first three from a fixed seed; the numbers
-above are what `trueline init --folder <fixture>` prints. Code files over 400 KB are
+above are what `trueline init --folder <fixture>` prints, and `tests/test_regress.py` pins
+them so they cannot drift silently. Code files over 400 KB are
 reported as too big rather than indexed, because generated and minified files add noise
 rather than evidence.
 
@@ -338,15 +347,7 @@ When it is missing, the PDFs are skipped with one line naming the install, not a
 
 ## Does it fire when it should?
 
-The demo shows one bad import, which proves the gate can fire. `tools/precision_bench.py` asks the harder question: ten variants of one corpus, five broken and five merely moved, run blind.
-
-| | result |
-|---|---|
-| degradations caught | 4 of 4 that changed anything (dilution, term flood, deletion, renames) |
-| false alarms on clean moves | 0 of 5 (unrelated notes, harmless appends, same topic with new facts, frontmatter edits, renames no question depends on) |
-| injected but with no effect | 1 (ten tag notes that did not displace anything at this size, reported rather than scored) |
-
-One rule was changed because of this bench, not because of the demo: a counting answer that moved because the corpus grew is arithmetic, not a regression. It is reported and the gate does not fail on it. Only a count that falls, or rises by more than the added documents explain, fails.
+The demo shows one bad import, which proves the gate can fire. What it does not show is precision: whether the gate stays quiet on changes that are fine. That needs a corpus and a set of benign edits large enough to be worth measuring, and this repo does not have one, so there is no precision number here rather than a number without a script behind it.
 
 ## How far it scales
 
@@ -367,7 +368,8 @@ documents, 61x at 50,000), and an
 incremental manifest so an unchanged folder reuses the last parse.
 
 What this machine cannot do: 200,000 documents. 796 MB of notes is killed during ingest on
-2 GB of RAM, so 50,000 is the largest size measured and quoted here.
+this box (its memory is stated once, in `docs/benchmarks.md`), so 50,000 is the largest size
+measured and quoted here.
 
 Time is not the only limit, and at scale it is not the interesting one. Statistical power
 is: on the 10,000 note corpus BM25 scores 0.26 recall@5, so most questions already fail at
@@ -473,4 +475,10 @@ the right one. If it offers to initialise a spec directory, you have the other o
 
 ## What this is not
 
-It is not a new retrieval method, and it is not a paper. Four of the findings in this project turned out to be already published, and [docs/writeup.md](docs/writeup.md) says which, with citations: the reranker's older-passage bias, the fusion tax, the difficulty of routing between retrievers, and temporal drift in eval sets. What is left is a harness, an audit of what was already known, and two negative results worth keeping. The audit is the useful part for the next person: it saves them the four weeks.
+It is not a new retrieval method, and it is not a paper. While building it, four of the ideas it started
+from turned out to be already published: a cross-encoder's bias toward older passages, the tax that
+reciprocal-rank fusion pays on a corpus with one dominant arm, the difficulty of routing between
+retrievers, and temporal drift in a fixed question set. What is left is a harness, an audit of what was
+already known, and two negative results worth keeping: collapsing near-identical threads after ranking
+does not recover recall, and a percentage threshold does not catch a change that breaks a handful of
+questions.

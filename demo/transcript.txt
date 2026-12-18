@@ -47,6 +47,6 @@ trueline gate  demo/corpus-v2
     q-lexical-009  What did I write about legal and wants?
     6 documents added since the baseline sit above the gold note and share 58%, 58%, 58% of their words with it
     fix: dedupe on ingest, keeping the newest copy of a near-identical note
-    basis: measured (docs/writeup.md, the thread-collapse negative result)
+    basis: measured (the thread-collapse negative result, recorded in the rule table)
 
   exit 1: retrieval regressed against the stored baseline. `trueline explain <id>` for one question.
