@@ -102,6 +102,30 @@ Read this before you rely on it.
 - Sometimes the move is correct. Then you re-baseline on purpose with `init --force`, and the diff of the baseline is the record of what changed.
 - Where it sits next to existing tools, and what it will never catch, is in [docs/positioning.md](docs/positioning.md).
 
+## Answer quality, if you want it
+
+Retrieval is what the gate decides. Whether the answer *reads* well is a different
+question, and it is a separate verb that the gate never calls:
+
+```bash
+verbatim answers --folder notes --limit 40          # no model, no key
+verbatim answers --folder notes --judge             # needs VERBATIM_LLM_URL
+```
+
+Without a model it reports three numbers from the retrieved context: how many questions it
+answered rather than refused, how many cited the note the answer came from, and how many
+contained the expected answer verbatim. On the demo corpus, twelve dev questions, arm C:
+
+```console
+  answered rather than refused:   4/12
+  cited the note the answer came from: 4/12  (0.33)
+  answer text present verbatim:   4/12  (0.33)
+```
+
+`--judge` adds a model grading each answer against its context, and refuses to run without
+`VERBATIM_LLM_URL` set, naming the variable. That refusal is the point: the no-key promise
+belongs to the gate, and nothing in `init`, `run`, `gate` or `explain` can reach a model.
+
 ## Gate your own retriever
 
 The built-in BM25 is the fast path, not the point. If you already have an index, point the

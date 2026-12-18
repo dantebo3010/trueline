@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -167,6 +168,62 @@ def cmd_gate(a) -> int:
     return 1
 
 
+def cmd_answers(a) -> int:
+    """Answer-level metrics. Never part of the gate: the fast path stays keyless."""
+    state = Path(a.state)
+    snap = regress.snapshot(a.folder, state)
+    if not snap["docs"]:
+        raise SystemExit(f"no readable notes under {snap['folder']}")
+    corpus = regress.Corpus(snap["dir"])
+    questions = regress.load_questions(state)
+    baseline = regress.load_baseline(state)
+    dev = [q for q in questions if q["id"] not in set(baseline.get("sealed", []))]
+    dev = sorted(dev, key=lambda q: hashlib.sha256(q["id"].encode()).hexdigest())[:a.limit]
+
+    from .answers import answer_one
+    rows = [(q, answer_one(corpus, "C", q, k=a.k)) for q in dev]
+    total = max(1, len(rows))
+    refused = sum(1 for _, r in rows if r.get("refused"))
+    def gold_of(q: dict) -> list[str]:
+        return list(q.get("sources") or ([q["gold"]] if q.get("gold") else []))
+
+    cited_gold = sum(1 for q, r in rows if set(gold_of(q)) & set(r.get("cited") or []))
+    answer_in_text = sum(1 for q, r in rows
+                         if str(q.get("answer", "")).lower() in str(r.get("text", "")).lower())
+
+    judged = None
+    if a.judge:
+        from . import llm
+        if not llm.available():
+            raise SystemExit("--judge needs a model: set VERBATIM_LLM_URL to an OpenAI-compatible "
+                             "endpoint. Nothing else in this tool needs one.")
+        judged = []
+        for _, r in rows:
+            judged.append(llm.chat([
+                {"role": "system", "content": "Grade whether the answer is supported by the context. "
+                                              "Reply with one word: yes, partial or no."},
+                {"role": "user", "content": f"Question: {r['question']}\nContext: {r.get('context', '')}"
+                                            f"\nAnswer: {r.get('answer', '')}"},
+            ]).strip().lower())
+
+    if a.json:
+        print(json.dumps({"questions": len(rows), "refused": refused,
+                          "cited_the_gold_note": cited_gold, "answer_in_the_text": answer_in_text,
+                          "judged": judged}, indent=2))
+    else:
+        print(f"verbatim answers  {snap['folder']}")
+        print(f"  {len(rows)} dev questions, arm C, k={a.k}")
+        print(f"  answered rather than refused:   {len(rows) - refused}/{len(rows)}")
+        print(f"  cited the note the answer came from: {cited_gold}/{len(rows)}  ({cited_gold / total:.2f})")
+        print(f"  answer text present verbatim:   {answer_in_text}/{len(rows)}  ({answer_in_text / total:.2f})")
+        if judged:
+            yes = sum(1 for v in judged if v.startswith("yes"))
+            part = sum(1 for v in judged if v.startswith("partial"))
+            print(f"  judged: {yes} yes, {part} partial, {len(judged) - yes - part} no")
+        print("  note: this verb is not part of gate; the gate itself never needs a model.")
+    return 0
+
+
 def cmd_explain(a) -> int:
     state = Path(a.state)
     questions = {q["id"]: q for q in regress.load_questions(state)}
@@ -273,6 +330,15 @@ def main(argv: list[str] | None = None) -> int:
                    help="score at most N dev questions, chosen by hash; for very large corpora")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_gate)
+
+    p = sub.add_parser("answers", help="answer-level metrics, opt-in and separate from the gate")
+    p.add_argument("--folder", required=True, help="the folder to answer questions from")
+    p.add_argument("--k", type=int, default=regress.K, help="how many documents to read per question")
+    p.add_argument("--limit", type=int, default=40, help="how many dev questions to answer")
+    p.add_argument("--judge", action="store_true",
+                   help="also ask a model to grade the answers (needs VERBATIM_LLM_URL)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_answers)
 
     p = sub.add_parser("explain", help="which mechanism made one question fail")
     p.add_argument("question_id")

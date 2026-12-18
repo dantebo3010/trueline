@@ -61,6 +61,31 @@ class SecondShapeTest(unittest.TestCase):
         self.assertEqual(self.gate("quotes-imported"), 1)
 
 
+class AnswersVerbTest(unittest.TestCase):
+    """Answer-level metrics are opt-in and never on the gate's path."""
+
+    def test_it_runs_without_a_model_and_says_so(self) -> None:
+        state = ROOT / "tests" / ".verbatim-answers"
+        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "init",
+                        "--folder", str(DEMO / "corpus-v1"), "--force"],
+                       check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "answers",
+                            "--folder", str(DEMO / "corpus-v1"), "--limit", "6"],
+                           cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("cited the note the answer came from", r.stdout)
+        self.assertIn("not part of gate", r.stdout)
+
+    def test_judging_without_a_model_refuses_with_the_variable_name(self) -> None:
+        state = ROOT / "tests" / ".verbatim-answers"
+        env = {k: v for k, v in os.environ.items() if k != "VERBATIM_LLM_URL"}
+        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "answers",
+                            "--folder", str(DEMO / "corpus-v1"), "--limit", "2", "--judge"],
+                           cwd=ROOT, capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("VERBATIM_LLM_URL", r.stdout + r.stderr)
+
+
 class ExternalRetrieverTest(unittest.TestCase):
     """A team's own retriever can be gated without replacing its index."""
 
