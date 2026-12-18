@@ -10,6 +10,11 @@ import math
 import re
 from collections import Counter
 
+try:  # optional: numpy is not a dependency of the fast path, it is an accelerator
+    import numpy as _np
+except Exception:  # pragma: no cover - the pure path below is the promise
+    _np = None
+
 TOKEN = re.compile(r"[a-z0-9][a-z0-9'+#._-]*")
 
 
@@ -30,6 +35,21 @@ class BM25:
             df.update(t.keys())
         n = len(self.ids)
         self.idf = {t: math.log(1 + (n - d + 0.5) / (d + 0.5)) for t, d in df.items()}
+        # An inverted index, so a query touches only the documents that contain its terms
+        # instead of every document in the corpus. Built only when numpy is importable:
+        # without it the pure loop below is still correct, just slower.
+        self._pos = {i: j for j, i in enumerate(self.ids)} if _np is not None else {}
+        self._lens = _np.array([self.lens[i] for i in self.ids], dtype="float64") if _np is not None else None
+        self._post: dict = {}
+        if _np is not None:
+            rows: dict[str, list] = {}
+            for i in self.ids:
+                j = self._pos[i]
+                for t, f in self.tf[i].items():
+                    rows.setdefault(t, []).append((j, f))
+            self._post = {t: (_np.array([j for j, _ in v], dtype="int64"),
+                              _np.array([f for _, f in v], dtype="float64"))
+                          for t, v in rows.items()}
 
     def scores(self, query: str) -> dict[str, float]:
         q = tokenize(query)
@@ -47,5 +67,26 @@ class BM25:
         return out
 
     def search(self, query: str, k: int = 10) -> list[tuple[str, float]]:
-        sc = self.scores(query)
-        return sorted(((i, s) for i, s in sc.items() if s > 0), key=lambda x: -x[1])[:k]
+        if _np is None:
+            sc = self.scores(query)
+            return sorted(((i, s) for i, s in sc.items() if s > 0), key=lambda x: -x[1])[:k]
+        # the same arithmetic as scores(), over the postings, one query term at a time
+        acc = _np.zeros(len(self.ids), dtype="float64")
+        touched = False
+        for t in tokenize(query):
+            post = self._post.get(t)
+            if post is None:
+                continue
+            idx, tf = post
+            denom = tf + self.k1 * (1 - self.b + self.b * self._lens[idx] / (self.avg or 1))
+            acc[idx] += self.idf.get(t, 0.0) * tf * (self.k1 + 1) / denom
+            touched = True
+        if not touched:
+            return []
+        nz = _np.nonzero(acc)[0]
+        if nz.size == 0:
+            return []
+        # tie-break on document order, exactly as the pure path's stable sort does, so the
+        # two paths cannot disagree about which documents fill the last places
+        order = _np.lexsort((nz, -acc[nz]))[:k]
+        return [(self.ids[nz[j]], float(acc[nz[j]])) for j in order]

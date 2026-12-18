@@ -63,13 +63,14 @@ def cmd_run(a) -> int:
 def cmd_gate(a) -> int:
     full = True if a.full else (False if a.fast else None)
     g = regress.gate(a.folder, state=Path(a.state), k=a.k, tolerance=a.tolerance, full=full,
-                     baseline_ref=a.baseline_ref, sample=a.sample, alpha=a.alpha)
+                     baseline_ref=a.baseline_ref, sample=a.sample, alpha=a.alpha,
+                     latency_factor=a.latency_factor)
     snap, base = g["snap"], g["baseline"]
     if a.json:
         print(json.dumps({"failed": g["failed"], "deltas": g["deltas"],
                           "regressed": [d["id"] for d in g["diagnoses"]],
                           "causes": {k: len(v) for k, v in g["causes"].items()},
-                          "paired": g["paired"], "alpha": g["alpha"],
+                          "paired": g["paired"], "alpha": g["alpha"], "latency": g["latency"],
                           "added": len(g["added"]), "removed": len(g["removed"])}, indent=2))
         return 1 if g["failed"] else 0
 
@@ -87,6 +88,11 @@ def cmd_gate(a) -> int:
         flag = "FAIL" if d["after"] < d["before"] - a.tolerance else "ok"
         print(f"  arm {arm}  {names.get(arm, arm):<14} recall@{a.k} {d['before']:.2f} -> {d['after']:.2f}   "
               f"{d['delta']:+.2f}   {flag}")
+    if g.get("latency", {}).get("ratio") is not None:
+        lat = g["latency"]
+        verdict = "FAIL" if lat["failed"] else "reported only"
+        print(f"  latency  median {lat['baseline_ms']:.2f} ms -> {lat['now_ms']:.2f} ms  "
+              f"{lat['ratio']:.2f}x  ({verdict})")
     if g["paired"]:
         print()
         for arm, r in g["paired"].items():
@@ -235,6 +241,10 @@ def main(argv: list[str] | None = None) -> int:
                    help="the aggregate guard: how much recall may drop before the gate fails")
     p.add_argument("--alpha", type=float, default=regress.ALPHA,
                    help="the paired test: significance for a per-question change to count as real")
+    p.add_argument("--latency-factor", type=float, default=0.0,
+                   help="fail when median retrieval time grows by more than this factor, e.g. 3; "
+                        "0 reports the ratio without failing, which is the default because a "
+                        "shared CI runner is noisy")
     p.add_argument("--full", action="store_true",
                    help="gate the dense and hybrid arms; this is the default when a local "
                         "embedding backend is installed")

@@ -61,6 +61,41 @@ class SecondShapeTest(unittest.TestCase):
         self.assertEqual(self.gate("quotes-imported"), 1)
 
 
+class BM25PathsTest(unittest.TestCase):
+    """The numpy path and the pure path must not disagree about a verdict."""
+
+    def test_the_two_scorers_return_the_same_top_k(self) -> None:
+        sys.path.insert(0, str(ROOT))
+        from verbatim_gate import bm25
+        from verbatim_gate.ingest import ingest
+        import tempfile
+
+        docs = {
+            "a": "The ingest timeout is 30 seconds and the queue alert fires at 500 messages.",
+            "b": "The queue alert fires at 800 messages after two weeks of tuning.",
+            "c": "The ingest timeout is 45 seconds now; the queue alert is unchanged.",
+            "d": "Nothing here mentions either of those words at all.",
+        }
+        tmp = Path(tempfile.mkdtemp(prefix="verbatim-bm25-"))
+        index = bm25.BM25(docs)
+        queries = ["what is the ingest timeout", "queue alert messages", "tuning two weeks"]
+        fast = [index.search(q, k=3) for q in queries]
+
+        saved = bm25._np
+        bm25._np = None
+        try:
+            slow_index = bm25.BM25(docs)
+            slow = [slow_index.search(q, k=3) for q in queries]
+        finally:
+            bm25._np = saved
+
+        self.assertEqual([[d for d, _ in r] for r in fast], [[d for d, _ in r] for r in slow],
+                         "the accelerated scorer changed the ranking")
+        for a, b in zip(fast, slow):
+            for (_, sa), (_, sb) in zip(a, b):
+                self.assertAlmostEqual(sa, sb, places=9)
+
+
 class PairedTest(unittest.TestCase):
     """The gate's decision is a paired test on the questions that changed state."""
 

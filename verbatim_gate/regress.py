@@ -16,6 +16,7 @@ import math
 import re
 import shutil
 import statistics
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -73,6 +74,7 @@ def score(corpus: Corpus, questions: list[dict], arm: str, k: int = K, index=Non
             per[q["id"]] = {"pass": ok, "got": got, "expected": q["answer"], "how": how}
             counts.append(ok)
             continue
+        started = time.perf_counter()
         if arm == "B" and index is not None:
             ranked = [d for d, _ in index.search(q["question"], k)]
         elif arm == "D" and index is not None:
@@ -85,10 +87,13 @@ def score(corpus: Corpus, questions: list[dict], arm: str, k: int = K, index=Non
         rank = next((i for i, d in enumerate(ranked, 1) if d in gold), None)
         hit = any(q["answer"].lower() in corpus.by_id[d].text.lower()
                   for d in ranked if d in corpus.by_id)
-        per[q["id"]] = {"pass": bool(rank), "rank": rank, "answer_in_topk": hit, "top": ranked}
+        per[q["id"]] = {"pass": bool(rank), "rank": rank, "answer_in_topk": hit, "top": ranked,
+                        "ms": round((time.perf_counter() - started) * 1000, 3)}
         rows.append(bool(rank))
     n = len(rows) or 1
+    times = [v["ms"] for v in per.values() if "ms" in v]
     return {"per": per, "n": len(rows), "passed": sum(1 for r in rows if r),
+            "median_ms": round(statistics.median(times), 3) if times else None,
             "counting": {"n": len(counts), "passed": sum(1 for c in counts if c)},
             "recall@k": round(sum(1 for r in rows if r) / n, 3),
             "answer_in_topk": round(sum(1 for qid, v in per.items() if v.get("answer_in_topk")) /
@@ -219,6 +224,7 @@ def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
                          for arm, s in scored.items()},
         "per_question": scored["C"]["per"], "doc_ids": [d["id"] for d in snap["docs"]],
         "embedder": embedder,
+        "latency": {"arm": "C", "median_ms": scored["C"]["median_ms"], "n": scored["C"]["n"]},
         "per_question_full": {arm: scored[arm]["per"] for arm in ("B", "D") if arm in scored},
     }
     (state / "baseline.json").write_text(json.dumps(baseline, indent=2), encoding="utf-8")
@@ -314,7 +320,7 @@ def _prescription(dev_qs: list[dict], fast: dict, corpus: Corpus, snap: dict) ->
 
 def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERANCE,
          full: bool | None = None, baseline_ref: str | None = None, sample: int = 0,
-         alpha: float = ALPHA) -> dict:
+         alpha: float = ALPHA, latency_factor: float = 0.0) -> dict:
     """Gate a folder against a stored baseline.
 
     `full=None` means auto: gate every arm the machine can actually run, which is the
@@ -365,6 +371,19 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
         deltas[arm] = {"before": before, "after": after, "delta": round(after - before, 3)}
         if after < before - tolerance:
             failures.append(f"arm {arm} recall@{k} fell {before:.2f} -> {after:.2f}")
+
+    # Latency is reported always and only fails the gate when the caller names a factor.
+    # Timing on a shared runner is noisy; a check that flaps is worse than no check.
+    latency: dict = {"baseline_ms": None, "now_ms": now["C"].get("median_ms"), "ratio": None,
+                     "failed": False}
+    recorded = (baseline.get("latency") or {}).get("median_ms")
+    if recorded and latency["now_ms"]:
+        latency["baseline_ms"] = recorded
+        latency["ratio"] = round(latency["now_ms"] / recorded, 2)
+        if latency_factor and latency["ratio"] > latency_factor:
+            latency["failed"] = True
+            failures.append(f"median retrieval time {recorded:.2f} ms -> {latency['now_ms']:.2f} ms "
+                            f"({latency['ratio']:.1f}x, factor {latency_factor})")
 
     was_embedder, cur_embedder = baseline.get("embedder"), dense.configured()
     embedder_changed = bool(was_embedder) and was_embedder != cur_embedder
@@ -437,7 +456,8 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     same_corpus = baseline.get("digest") == snap["digest"]
     headroom = baseline["arms"].get("C", {}).get("recall@k", 0.0)
     return {"snap": snap, "baseline": baseline, "deltas": deltas, "regressed": regressed,
-            "paired": paired, "alpha": alpha, "auto": auto,
+            "paired": paired, "alpha": alpha, "auto": auto, "latency": latency,
+            "latency_factor": latency_factor,
             "explained_drift": explained, "headroom": headroom, "sampled": bool(sample),
             "baseline_ref": baseline_ref, "same_corpus": same_corpus,
             "diagnoses": diagnoses, "causes": causes, "added": added, "removed": removed,
