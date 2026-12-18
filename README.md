@@ -312,15 +312,30 @@ One rule was changed because of this bench, not because of the demo: a counting 
 
 ## How far it scales
 
-`tools/scale_bench.py` builds corpora of 1,000 and 10,000 notes and times all three verbs.
+Measured on one 1 vCPU box, `gate --fast` on an unchanged corpus, so the numbers are the
+lexical path with no embeddings:
 
-| documents | init | gate | run | gate catches a moved corpus |
-|---|---|---|---|---|
-| 61 | 0.3 s | 0.2 s | 0.2 s | yes |
-| 1,000 | 3.2 s | 0.1 s | 0.1 s | yes |
-| 10,000 | 4.5 s | 7.0 s | 1.1 s | no, and the reason matters |
+| documents | init | gate, cold (re-parses) | gate, warm (nothing changed) |
+|---|---|---|---|
+| 61 (demo) | 1.5 s | 0.5 s | 0.5 s |
+| 1,000 | 0.7 s | 0.5 s | 0.5 s |
+| 10,000 | 2.8 s | 1.5 s | 1.3 s |
+| 50,000 | 13.6 s | 9.4 s | 5.4 s |
 
-Time is not the limit: 7 seconds at ten thousand documents is fine on a free runner. Statistical power is the limit. At 10,000 notes BM25 itself scores 0.29 recall@5 on that corpus, so most questions already fail at the baseline and a regression has nowhere to fall from. The gate prints that warning itself, because a gate with no headroom is a gate that cannot see anything.
+Getting there took three fixes and they are in `docs/benchmarks.md` with the profile
+behind them: a quadratic set rebuild in `gate` (a 50,000 document gate took minutes
+before), a pure-Python scoring loop replaced by an inverted index plus numpy (61x), and an
+incremental manifest so an unchanged folder reuses the last parse.
+
+What this machine cannot do: 200,000 documents. 796 MB of notes is killed during ingest on
+2 GB of RAM, so 50,000 is the largest size measured and quoted here.
+
+Time is not the only limit, and at scale it is not the interesting one. Statistical power
+is: on the 10,000 note corpus BM25 scores 0.26 recall@5, so most questions already fail at
+the baseline and a regression has little room to fall into. The gate says so itself when
+the baseline's own recall is below half, because a gate with no headroom is a gate that
+cannot see much.
+
 
 ## The prescription is the point
 
