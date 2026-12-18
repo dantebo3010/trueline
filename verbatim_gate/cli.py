@@ -62,12 +62,13 @@ def cmd_run(a) -> int:
 
 def cmd_gate(a) -> int:
     g = regress.gate(a.folder, state=Path(a.state), k=a.k, tolerance=a.tolerance, full=a.full,
-                     baseline_ref=a.baseline_ref, sample=a.sample)
+                     baseline_ref=a.baseline_ref, sample=a.sample, alpha=a.alpha)
     snap, base = g["snap"], g["baseline"]
     if a.json:
         print(json.dumps({"failed": g["failed"], "deltas": g["deltas"],
                           "regressed": [d["id"] for d in g["diagnoses"]],
                           "causes": {k: len(v) for k, v in g["causes"].items()},
+                          "paired": g["paired"], "alpha": g["alpha"],
                           "added": len(g["added"]), "removed": len(g["removed"])}, indent=2))
         return 1 if g["failed"] else 0
 
@@ -85,6 +86,17 @@ def cmd_gate(a) -> int:
         flag = "FAIL" if d["after"] < d["before"] - a.tolerance else "ok"
         print(f"  arm {arm}  {names.get(arm, arm):<14} recall@{a.k} {d['before']:.2f} -> {d['after']:.2f}   "
               f"{d['delta']:+.2f}   {flag}")
+    if g["paired"]:
+        print()
+        for arm, r in g["paired"].items():
+            if r["discordant"]:
+                verdict = ("distinguishable from noise" if r["p"] < r["alpha"]
+                           else "not distinguishable from noise")
+                print(f"  paired  arm {arm}  {r['regressed']} broke, {r['recovered']} recovered "
+                      f"of {r['discordant']} questions that changed state  "
+                      f"p={r['p']:.3f} (alpha {r['alpha']})  {verdict}")
+            else:
+                print(f"  paired  arm {arm}  no question changed state")
     if g.get("headroom", 1.0) < 0.5:
         print(f"  warning: the baseline itself scores {g['headroom']:.2f} recall@{a.k}, so most questions "
               f"already fail and the gate can only catch a fall from a pass. Fix retrieval first.")
@@ -210,7 +222,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("gate", help="compare with the baseline, exit 1 on regression")
     p.add_argument("--folder", required=True)
     p.add_argument("--k", type=int, default=regress.K)
-    p.add_argument("--tolerance", type=float, default=regress.TOLERANCE)
+    p.add_argument("--tolerance", type=float, default=regress.TOLERANCE,
+                   help="the aggregate guard: how much recall may drop before the gate fails")
+    p.add_argument("--alpha", type=float, default=regress.ALPHA,
+                   help="the paired test: significance for a per-question change to count as real")
     p.add_argument("--full", action="store_true",
                    help="also gate the dense and hybrid arms (needs the dense extra)")
     p.add_argument("--baseline-ref", default=None,

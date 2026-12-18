@@ -29,6 +29,7 @@ FAST_ARMS = (("C", "bm25"), ("A", "full context"))
 SLOW_ARMS = (("B", "dense"), ("D", "hybrid rrf"), ("E", "rerank"))
 K = 5
 TOLERANCE = 0.05
+ALPHA = 0.05
 WORD = re.compile(r"[a-z0-9][a-z0-9'_-]{2,}")
 
 
@@ -149,6 +150,21 @@ def load_baseline(state: Path = STATE) -> dict:
     if not path.exists():
         raise SystemExit("no baseline here: run `verbatim init --folder PATH` first")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def paired_p(regressions: int, improvements: int) -> float:
+    """One-sided exact binomial p for "more questions broke than recovered".
+
+    If a corpus change is noise, every question that changes state is a coin flip, so
+    the null is p=0.5 over the discordant pairs. This is McNemar's exact test, and it
+    answers a different question from the aggregate: not "did the average move enough"
+    but "is this distinguishable from chance on the same questions".
+    """
+    n = regressions + improvements
+    if n == 0 or regressions == 0:
+        return 1.0
+    tail = sum(math.comb(n, k) for k in range(regressions, n + 1))
+    return min(1.0, tail / (2 ** n))
 
 
 def _dev(questions: list[dict], baseline: dict) -> list[dict]:
@@ -283,7 +299,8 @@ def _prescription(dev_qs: list[dict], fast: dict, corpus: Corpus, snap: dict) ->
 # ----------------------------------------------------------------------- gate
 
 def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERANCE,
-         full: bool = False, baseline_ref: str | None = None, sample: int = 0) -> dict:
+         full: bool = False, baseline_ref: str | None = None, sample: int = 0,
+         alpha: float = ALPHA) -> dict:
     if baseline_ref:
         questions, baseline = load_from_ref(baseline_ref, state)
     else:
@@ -363,6 +380,29 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     if regressed:
         failures.append(f"{len(regressed)} of {len(dev_qs)} dev questions went from pass to fail")
 
+    # The paired test is the decision; the tolerance above is the second guard. A change
+    # that flips a handful of questions out of a large set can be a real regression while
+    # the aggregate stays inside the tolerance, which is the slope a threshold cannot see.
+    unexplained_ids = {q["id"] for q, _ in regressed}
+    paired: dict[str, dict] = {}
+    for arm, _ in arms:
+        stored = (baseline["per_question_full"].get(arm, {}) if arm != "C"
+                  else baseline["per_question"])
+        broke = recovered = 0
+        for q in dev_qs:
+            was = stored.get(q["id"], {}).get("pass")
+            is_now = now[arm]["per"][q["id"]].get("pass")
+            if was is True and is_now is False and q["id"] in unexplained_ids:
+                broke += 1
+            elif was is False and is_now is True:
+                recovered += 1
+        p = paired_p(broke, recovered)
+        paired[arm] = {"regressed": broke, "recovered": recovered,
+                       "discordant": broke + recovered, "p": round(p, 4), "alpha": alpha}
+        if broke and p < alpha:
+            failures.append(f"arm {arm}: {broke} questions went from pass to fail against "
+                            f"{recovered} the other way, exact binomial p={p:.3f}")
+
     order = {"near-duplicate dilution": 0, "term flood": 1, "tag list": 2, "recency": 3, "length": 4,
              "ranking shift": 5, "note removed": 6, "not retrieved at any k": 7, "answer drift": 8}
     diagnoses = sorted((diagnose(q, baseline, corpus, snap, now, arm, index) for q, arm in regressed),
@@ -374,6 +414,7 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     same_corpus = baseline.get("digest") == snap["digest"]
     headroom = baseline["arms"].get("C", {}).get("recall@k", 0.0)
     return {"snap": snap, "baseline": baseline, "deltas": deltas, "regressed": regressed,
+            "paired": paired, "alpha": alpha,
             "explained_drift": explained, "headroom": headroom, "sampled": bool(sample),
             "baseline_ref": baseline_ref, "same_corpus": same_corpus,
             "diagnoses": diagnoses, "causes": causes, "added": added, "removed": removed,

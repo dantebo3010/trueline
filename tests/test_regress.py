@@ -61,6 +61,29 @@ class SecondShapeTest(unittest.TestCase):
         self.assertEqual(self.gate("quotes-imported"), 1)
 
 
+class PairedTest(unittest.TestCase):
+    """The gate's decision is a paired test on the questions that changed state."""
+
+    def test_a_few_flips_are_not_evidence(self) -> None:
+        sys.path.insert(0, str(ROOT))
+        from verbatim_gate.regress import paired_p
+        self.assertGreater(paired_p(3, 0), 0.05, "3 flips out of a small set is not distinguishable from noise")
+        self.assertGreater(paired_p(6, 1), 0.05)
+
+    def test_enough_flips_in_one_direction_are(self) -> None:
+        sys.path.insert(0, str(ROOT))
+        from verbatim_gate.regress import paired_p
+        self.assertLess(paired_p(5, 0), 0.05)
+        self.assertLess(paired_p(7, 1), 0.05)
+        self.assertLess(paired_p(12, 2), 0.05)
+
+    def test_recoveries_are_not_regressions(self) -> None:
+        sys.path.insert(0, str(ROOT))
+        from verbatim_gate.regress import paired_p
+        self.assertEqual(paired_p(0, 6), 1.0, "nothing broke, so there is nothing to test")
+        self.assertGreater(paired_p(4, 4), 0.05, "a wash is a wash")
+
+
 class RuleTest(unittest.TestCase):
     def test_every_rule_declares_its_basis(self) -> None:
         sys.path.insert(0, str(ROOT))
