@@ -90,6 +90,15 @@ verbatim --help
 
 No key, no model, no network, no dependencies. Python 3.9 and up.
 
+One command from a clone builds both corpora and gates them: the one the baseline
+was built from passes, the one that moved fails with its causes named.
+
+```console
+$ make demo-gate
+```
+
+Or by hand:
+
 ```bash
 python demo/make_demo.py
 verbatim --state demo/.verbatim init --folder demo/corpus-v1
