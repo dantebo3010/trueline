@@ -19,11 +19,12 @@ demo:
 
 demo-gate:
 	python demo/make_demo.py
-	./verbatim --state .verbatim-demo init --folder demo/corpus-v1
+	./verbatim --state .verbatim-demo init --folder demo/corpus-v1 --force
 	./verbatim --state .verbatim-demo gate --folder demo/corpus-v1
 	@echo '--- now the corpus that moved: the gate must exit 1 ---'
 	./verbatim --state .verbatim-demo gate --folder demo/corpus-v2 || true
-	help:
+
+help:
 	@echo "make gate VAULT=..    exit 1 when retrieval regressed against the baseline"
 	@echo "make demo             build the two demo corpora"
 	@echo "make setup            install the retrieval stack (CPU only)"
