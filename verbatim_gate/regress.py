@@ -36,15 +36,55 @@ WORD = re.compile(r"[a-z0-9][a-z0-9'_-]{2,}")
 
 # ---------------------------------------------------------------- corpus state
 
+def _manifest(folder: Path) -> dict[str, list[int]]:
+    """path -> [size, mtime_ns] for every readable file under the folder.
+
+    This is what makes an incremental gate possible: if the manifest is identical to the
+    one stored with the last snapshot, nothing has to be read or parsed again.
+    """
+    out: dict[str, list[int]] = {}
+    for p in sorted(folder.rglob("*")):
+        if p.is_file():
+            try:
+                st = p.stat()
+            except OSError:
+                continue
+            out[str(p.relative_to(folder))] = [st.st_size, st.st_mtime_ns]
+    return out
+
+
 def snapshot(folder: str | Path, state: Path = STATE) -> dict:
-    """Ingest the folder into state/corpus and return the documents plus a digest."""
+    """Ingest the folder into state/corpus and return the documents plus a digest.
+
+    If the folder is byte-for-byte the same as the last snapshot (same paths, sizes and
+    mtimes), the previous parse is reused instead of reading every file again. That is the
+    difference between a gate that scales and one that re-parses a 50,000-file corpus on
+    every push.
+    """
     folder = Path(folder).expanduser().resolve()
     if not folder.is_dir():
         raise SystemExit(f"not a folder: {folder}")
     out = state / "corpus"
+    manifest = _manifest(folder)
+    cached_manifest = state / "manifest.json"
+    if (out / "documents.jsonl").exists() and cached_manifest.exists():
+        try:
+            if json.loads(cached_manifest.read_text(encoding="utf-8")) == manifest:
+                raw = (out / "documents.jsonl").read_bytes()
+                docs = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+                return {"docs": docs, "dir": out, "digest": hashlib.sha256(raw).hexdigest()[:12],
+                        "summary": {"documents": len(docs), "reused": True}, "folder": str(folder),
+                        "reused": True}
+        except Exception:
+            pass
     if out.exists():
         shutil.rmtree(out)
     summary = ingest(folder, out, "L3")
+    try:
+        state.mkdir(parents=True, exist_ok=True)
+        (state / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    except Exception:
+        pass
     raw = (out / "documents.jsonl").read_bytes()
     docs = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
     return {"docs": docs, "dir": out, "digest": hashlib.sha256(raw).hexdigest()[:12],
