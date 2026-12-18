@@ -101,7 +101,8 @@ def _jaccard(a: set[str], b: set[str]) -> float:
 
 # -------------------------------------------------------------------- scoring
 
-def score(corpus: Corpus, questions: list[dict], arm: str, k: int = K, index=None) -> dict:
+def score(corpus: Corpus, questions: list[dict], arm: str, k: int = K, index=None,
+          retriever=None) -> dict:
     per, rows, counts = {}, [], []
     for q in questions:
         fam = q["family"]
@@ -115,7 +116,9 @@ def score(corpus: Corpus, questions: list[dict], arm: str, k: int = K, index=Non
             counts.append(ok)
             continue
         started = time.perf_counter()
-        if arm == "B" and index is not None:
+        if arm == "C" and retriever is not None:
+            ranked = [d for d, _ in retriever.search(q["question"], k)]
+        elif arm == "B" and index is not None:
             ranked = [d for d, _ in index.search(q["question"], k)]
         elif arm == "D" and index is not None:
             lexical = [d for d, _ in corpus.bm25.search(q["question"], 50)]
@@ -232,7 +235,7 @@ def default_questions(docs: int) -> int:
 
 
 def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
-         full: bool = False) -> dict:
+         full: bool = False, retriever=None, retriever_name: str = "bm25") -> dict:
     if (state / "baseline.json").exists() and not force:
         raise SystemExit(f"a baseline already exists in {state}: pass --force to replace it")
     state.mkdir(parents=True, exist_ok=True)
@@ -250,7 +253,7 @@ def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
 
     corpus = Corpus(snap["dir"])
     dev_qs = [q for q in questions if q["id"] in set(dev)]
-    scored = {arm: score(corpus, dev_qs, arm) for arm, _ in FAST_ARMS}
+    scored = {arm: score(corpus, dev_qs, arm, retriever=retriever) for arm, _ in FAST_ARMS}
     embedder = dense.configured()
     if full and dense.available():
         index = dense.DenseIndex(corpus, cache_path=state / "embeddings.json")
@@ -265,6 +268,7 @@ def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
         "per_question": scored["C"]["per"], "doc_ids": [d["id"] for d in snap["docs"]],
         "embedder": embedder,
         "latency": {"arm": "C", "median_ms": scored["C"]["median_ms"], "n": scored["C"]["n"]},
+        "retriever": retriever_name,
         "per_question_full": {arm: scored[arm]["per"] for arm in ("B", "D") if arm in scored},
     }
     (state / "baseline.json").write_text(json.dumps(baseline, indent=2), encoding="utf-8")
@@ -360,7 +364,8 @@ def _prescription(dev_qs: list[dict], fast: dict, corpus: Corpus, snap: dict) ->
 
 def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERANCE,
          full: bool | None = None, baseline_ref: str | None = None, sample: int = 0,
-         alpha: float = ALPHA, latency_factor: float = 0.0) -> dict:
+         alpha: float = ALPHA, latency_factor: float = 0.0, retriever=None,
+         retriever_name: str = "bm25") -> dict:
     """Gate a folder against a stored baseline.
 
     `full=None` means auto: gate every arm the machine can actually run, which is the
@@ -400,7 +405,7 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
             dense_note = ("the dense arms need a model: `pip install 'verbatim-gate[dense]'` and rerun "
                           "with --full")
 
-    now = {arm: score(corpus, dev_qs, arm, k, index) for arm, _ in arms}
+    now = {arm: score(corpus, dev_qs, arm, k, index, retriever=retriever) for arm, _ in arms}
 
     failures: list[str] = []
     deltas: dict[str, dict] = {}
@@ -425,6 +430,14 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
             latency["failed"] = True
             failures.append(f"median retrieval time {recorded:.2f} ms -> {latency['now_ms']:.2f} ms "
                             f"({latency['ratio']:.1f}x, factor {latency_factor})")
+
+    # A different retriever is a different measuring instrument, not a regression: say so
+    # plainly instead of reporting a drop the numbers cannot mean.
+    was_retriever = baseline.get("retriever", "bm25")
+    retriever_changed = (was_retriever, retriever_name) if was_retriever != retriever_name else None
+    if retriever_changed:
+        failures.append(f"retriever changed: the baseline was built with {was_retriever}, "
+                        f"this run used {retriever_name}")
 
     was_embedder, cur_embedder = baseline.get("embedder"), dense.configured()
     embedder_changed = bool(was_embedder) and was_embedder != cur_embedder
@@ -498,7 +511,8 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     headroom = baseline["arms"].get("C", {}).get("recall@k", 0.0)
     return {"snap": snap, "baseline": baseline, "deltas": deltas, "regressed": regressed,
             "paired": paired, "alpha": alpha, "auto": auto, "latency": latency,
-            "latency_factor": latency_factor,
+            "latency_factor": latency_factor, "retriever_changed": retriever_changed,
+            "retriever": retriever_name,
             "explained_drift": explained, "headroom": headroom, "sampled": bool(sample),
             "baseline_ref": baseline_ref, "same_corpus": same_corpus,
             "diagnoses": diagnoses, "causes": causes, "added": added, "removed": removed,

@@ -13,7 +13,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import regress
+from . import regress, retrievers
 
 
 def _pct(v: float | None) -> str:
@@ -21,7 +21,9 @@ def _pct(v: float | None) -> str:
 
 
 def cmd_init(a) -> int:
-    res = regress.init(a.folder, limit=a.questions, state=Path(a.state), force=a.force, full=a.full)
+    retriever = retrievers.load(a.retriever) if getattr(a, "retriever", None) else None
+    res = regress.init(a.folder, limit=a.questions, state=Path(a.state), force=a.force, full=a.full,
+                       retriever=retriever, retriever_name=a.retriever or "bm25")
     b, qs = res["baseline"], res["questions"]
     print(f"verbatim init  {res['snap']['folder']}")
     print(f"  {b['docs']} documents, {b['questions']} questions "
@@ -62,15 +64,19 @@ def cmd_run(a) -> int:
 
 def cmd_gate(a) -> int:
     full = True if a.full else (False if a.fast else None)
+    retriever = retrievers.load(a.retriever) if getattr(a, "retriever", None) else None
     g = regress.gate(a.folder, state=Path(a.state), k=a.k, tolerance=a.tolerance, full=full,
                      baseline_ref=a.baseline_ref, sample=a.sample, alpha=a.alpha,
-                     latency_factor=a.latency_factor)
+                     latency_factor=a.latency_factor, retriever=retriever,
+                     retriever_name=a.retriever or "bm25")
     snap, base = g["snap"], g["baseline"]
     if a.json:
         print(json.dumps({"failed": g["failed"], "deltas": g["deltas"],
                           "regressed": [d["id"] for d in g["diagnoses"]],
                           "causes": {k: len(v) for k, v in g["causes"].items()},
                           "paired": g["paired"], "alpha": g["alpha"], "latency": g["latency"],
+                          "retriever": g.get("retriever"),
+                          "retriever_changed": g.get("retriever_changed"),
                           "added": len(g["added"]), "removed": len(g["removed"])}, indent=2))
         return 1 if g["failed"] else 0
 
@@ -107,6 +113,10 @@ def cmd_gate(a) -> int:
     if g.get("headroom", 1.0) < 0.5:
         print(f"  warning: the baseline itself scores {g['headroom']:.2f} recall@{a.k}, so most questions "
               f"already fail and the gate can only catch a fall from a pass. Fix retrieval first.")
+    if g.get("retriever_changed"):
+        print(f"  retriever changed: the baseline was built with {g['retriever_changed'][0]}, "
+              f"this run used {g['retriever_changed'][1]}. A different retriever is a different "
+              f"instrument, so the comparison below is not a regression.")
     if g.get("sampled"):
         print(f"  sampled {len(g['dev'])} of the dev questions for time, deterministically")
     if g["same_corpus"] and not g.get("baseline_ref"):
@@ -225,6 +235,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--force", action="store_true", help="replace an existing baseline")
     p.add_argument("--full", action="store_true",
                    help="also store a dense and hybrid baseline (needs the dense extra)")
+    p.add_argument("--retriever", default=None,
+                   help="module:factory returning an object with search(query, k); gate your "
+                        "own retriever instead of the built-in BM25")
     p.set_defaults(fn=cmd_init)
 
     p = sub.add_parser("run", help="the arms, the verdict, the prescription")
@@ -250,6 +263,9 @@ def main(argv: list[str] | None = None) -> int:
                         "embedding backend is installed")
     p.add_argument("--fast", action="store_true",
                    help="lexical only, for a per-push check that must stay quick")
+    p.add_argument("--retriever", default=None,
+                   help="module:factory returning an object with search(query, k); gate your "
+                        "own retriever instead of the built-in BM25")
     p.add_argument("--baseline-ref", default=None,
                    help="read the baseline and questions from this git ref, e.g. origin/main; "
                         "required on a pull request, or the branch is compared with itself")

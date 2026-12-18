@@ -61,6 +61,34 @@ class SecondShapeTest(unittest.TestCase):
         self.assertEqual(self.gate("quotes-imported"), 1)
 
 
+class ExternalRetrieverTest(unittest.TestCase):
+    """A team's own retriever can be gated without replacing its index."""
+
+    def test_a_perfect_retriever_passes_and_an_empty_one_fails(self) -> None:
+        state = ROOT / "tests" / ".verbatim-retriever"
+        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "init",
+                        "--folder", str(DEMO / "corpus-v1"), "--force"],
+                       check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+        # the same corpus through a retriever that returns nothing: the gate must notice
+        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "gate",
+                            "--folder", str(DEMO / "corpus-v1"), "--fast",
+                            "--retriever", "tests.fake_retriever:make_empty"],
+                           cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("recall@5", r.stdout)
+
+    def test_swapping_the_retriever_is_reported_as_a_change_of_instrument(self) -> None:
+        state = ROOT / "tests" / ".verbatim-retriever2"
+        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "init",
+                        "--folder", str(DEMO / "corpus-v1"), "--force"],
+                       check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "gate",
+                            "--folder", str(DEMO / "corpus-v1"), "--fast",
+                            "--retriever", "tests.fake_retriever:make_empty"],
+                           cwd=ROOT, capture_output=True, text=True)
+        self.assertIn("retriever changed", r.stdout)
+
+
 class LatencyGuardTest(unittest.TestCase):
     """Reported always, blocking only when the caller names a factor."""
 

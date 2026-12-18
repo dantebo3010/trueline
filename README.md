@@ -102,6 +102,41 @@ Read this before you rely on it.
 - Sometimes the move is correct. Then you re-baseline on purpose with `init --force`, and the diff of the baseline is the record of what changed.
 - Where it sits next to existing tools, and what it will never catch, is in [docs/positioning.md](docs/positioning.md).
 
+## Gate your own retriever
+
+The built-in BM25 is the fast path, not the point. If you already have an index, point the
+gate at it and keep the diagnosis:
+
+```bash
+verbatim init --folder notes --retriever mypkg.index:make_retriever
+verbatim gate --folder notes --retriever mypkg.index:make_retriever
+```
+
+`module:factory` is imported and called once; it returns any object with
+`search(query, k) -> [(doc_id, score), ...]`. The baseline records which retriever built
+it, and a run with a different one says so and fails, because swapping the instrument is
+not a regression.
+
+Two adapters are included, and neither adds a dependency: they take an object you already
+have and duck-type it.
+
+```python
+from verbatim_gate.retrievers import from_langchain, from_llamaindex
+
+# LangChain: anything with invoke() or get_relevant_documents()
+# the id mapping is yours, because LangChain returns documents, not ids
+def make_retriever():
+    return from_langchain(vectorstore.as_retriever(), id_of=lambda doc: doc.metadata["id"])
+
+# LlamaIndex: anything with retrieve()
+def make_retriever():
+    return from_llamaindex(index.as_retriever(similarity_top_k=10))
+```
+
+What the adapters cannot do for you: they do not know your corpus ids. If your documents
+carry no `id` or `source` in their metadata, pass `id_of` that maps back to the ids the
+gate's corpus uses, or every question will look like a miss.
+
 ## Latency
 
 The baseline records the median retrieval time per question, and every gate prints the
