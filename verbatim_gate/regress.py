@@ -381,8 +381,9 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
         # Deterministic sample: same questions every run, so two runs stay comparable.
         dev_qs = sorted(dev_qs, key=lambda q: hashlib.sha256(q["id"].encode()).hexdigest())[:sample]
     base_ids = set(baseline["doc_ids"])
+    now_ids = {d["id"] for d in snap["docs"]}   # hoisted: rebuilding this per document is O(n^2)
     added = [d for d in snap["docs"] if d["id"] not in base_ids]
-    removed = [i for i in baseline["doc_ids"] if i not in {d["id"] for d in snap["docs"]}]
+    removed = [i for i in baseline["doc_ids"] if i not in now_ids]
 
     arms: list[tuple[str, str]] = [("C", "bm25")]
     index = None
