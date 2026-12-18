@@ -27,7 +27,7 @@ os.environ.setdefault("PYTHONHASHSEED", "0")
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "demo"
-VERBATIM = ROOT / "trueline"
+TRUELINE = ROOT / "trueline"
 
 
 def git(cwd: Path, *args: str) -> None:
@@ -47,14 +47,14 @@ class PullRequestBaselineTest(unittest.TestCase):
         repo.mkdir()
         git(repo, "init", "-q", "-b", "main")
         shutil.copytree(DEMO / "corpus-v1", repo / "notes")
-        subprocess.run([str(VERBATIM), "--state", ".trueline", "init", "--folder", "notes"],
+        subprocess.run([str(TRUELINE), "--state", ".trueline", "init", "--folder", "notes"],
                        cwd=repo, check=True, stdout=subprocess.DEVNULL)
         git(repo, "add", "-A")
         git(repo, "commit", "-qm", "main: corpus and baseline")
         # the pull request: the corpus moves and the author re-baselines in the same commit
         shutil.rmtree(repo / "notes")
         shutil.copytree(DEMO / "corpus-v2", repo / "notes")
-        subprocess.run([str(VERBATIM), "--state", ".trueline", "init", "--folder", "notes", "--force"],
+        subprocess.run([str(TRUELINE), "--state", ".trueline", "init", "--folder", "notes", "--force"],
                        cwd=repo, check=True, stdout=subprocess.DEVNULL)
         git(repo, "checkout", "-q", "-b", "the-pull-request")
         git(repo, "add", "-A")
@@ -66,7 +66,7 @@ class PullRequestBaselineTest(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def gate(self, *extra: str) -> int:
-        return subprocess.run([str(VERBATIM), "--state", ".trueline", "gate", "--folder", "notes", *extra],
+        return subprocess.run([str(TRUELINE), "--state", ".trueline", "gate", "--folder", "notes", *extra],
                               cwd=self.repo, stdout=subprocess.DEVNULL).returncode
 
     def test_against_itself_the_gate_passes_and_that_is_the_bug(self) -> None:

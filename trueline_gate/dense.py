@@ -16,7 +16,7 @@ import json
 import os
 from pathlib import Path
 
-DEFAULT_MODEL = os.environ.get("VERBATIM_EMBED_MODEL", "BAAI/bge-small-en-v1.5")
+DEFAULT_MODEL = os.environ.get("TRUELINE_EMBED_MODEL", "BAAI/bge-small-en-v1.5")
 
 
 def configured() -> str:

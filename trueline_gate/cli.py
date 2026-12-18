@@ -216,7 +216,7 @@ def cmd_answers(a) -> int:
                           "cited_the_gold_note": cited_gold, "answer_in_the_text": answer_in_text,
                           "judged": judged}, indent=2))
     else:
-        print(f"verbatim answers  {snap['folder']}")
+        print(f"trueline answers  {snap['folder']}")
         print(f"  {len(rows)} dev questions, arm C, k={a.k}")
         print(f"  answered rather than refused:   {len(rows) - refused}/{len(rows)}")
         print(f"  cited the note the answer came from: {cited_gold}/{len(rows)}  ({cited_gold / total:.2f})")

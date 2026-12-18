@@ -17,8 +17,8 @@ import urllib.error
 import urllib.request
 
 BASE_URL = os.environ.get("TRUELINE_LLM_URL", "http://127.0.0.1:8080/v1")
-MODEL = os.environ.get("VERBATIM_LLM_MODEL", "local")
-TIMEOUT = int(os.environ.get("VERBATIM_LLM_TIMEOUT", "300"))
+MODEL = os.environ.get("TRUELINE_LLM_MODEL", "local")
+TIMEOUT = int(os.environ.get("TRUELINE_LLM_TIMEOUT", "300"))
 
 
 class LLMError(RuntimeError):

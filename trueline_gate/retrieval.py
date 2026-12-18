@@ -24,10 +24,10 @@ from pathlib import Path
 
 from .bm25 import BM25
 
-EMBED_MODEL = os.environ.get("VERBATIM_EMBED_MODEL", "BAAI/bge-small-en-v1.5")
+EMBED_MODEL = os.environ.get("TRUELINE_EMBED_MODEL", "BAAI/bge-small-en-v1.5")
 # Which index the agentic arm calls as a tool. C works on any machine; D needs embeddings.
-AGENTIC_INDEX = os.environ.get("VERBATIM_AGENTIC_INDEX", "C")
-RERANK_MODEL = os.environ.get("VERBATIM_RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
+AGENTIC_INDEX = os.environ.get("TRUELINE_AGENTIC_INDEX", "C")
+RERANK_MODEL = os.environ.get("TRUELINE_RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
 
 
 @dataclass
