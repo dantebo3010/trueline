@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import tempfile
 import sys
 import unittest
 from pathlib import Path
@@ -174,7 +175,7 @@ class ReportAgreesWithTerminalTest(unittest.TestCase):
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
         for extra, expected in (([], 1), (["--tolerance", "1.0"], 0)):
             with self.subTest(args=extra):
-                html = ROOT / "tests" / ".agree.html"
+                html = Path(tempfile.mkdtemp(prefix="trueline-report-")) / "agree.html"
                 terminal = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
                                            "--folder", str(DEMO / "corpus-v2"), "--fast",
                                            "--report", str(html), *extra],

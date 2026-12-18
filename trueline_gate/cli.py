@@ -32,7 +32,7 @@ def cmd_init(a) -> int:
     res = regress.init(a.folder, limit=a.questions, state=Path(a.state), force=a.force, full=a.full,
                        retriever=retriever, retriever_name=a.retriever or "bm25")
     b, qs = res["baseline"], res["questions"]
-    print(f"trueline init  {res['snap']['folder']}")
+    print(f"trueline init  {a.folder}")
     print(f"  {b['docs']} documents, {b['questions']} questions "
           f"({len(b['dev'])} dev, {len(b['sealed'])} sealed, split {b['split_digest']})")
     for arm in res["scored"]:
@@ -46,7 +46,7 @@ def cmd_init(a) -> int:
 def cmd_run(a) -> int:
     r = regress.run(a.folder, state=Path(a.state), k=a.k, full=a.full)
     snap, base = r["snap"], r["baseline"]
-    print(f"trueline run  {snap['folder']}")
+    print(f"trueline run  {a.folder}")
     print(f"  {len(snap['docs'])} documents, {len(r['dev'])} dev questions "
           f"(baseline from {base['created'][:16]}, {base['docs']} documents)")
     print(f"\n  arm  {'interface':<14} recall@{a.k}  answer in top-{a.k}  fails")
@@ -93,7 +93,7 @@ def cmd_gate(a) -> int:
                           "added": len(g["added"]), "removed": len(g["removed"])}, indent=2))
         return 1 if g["failed"] else 0
 
-    print(f"trueline gate  {snap['folder']}")
+    print(f"trueline gate  {a.folder}")
     src = f" from {g['baseline_ref']}" if g.get("baseline_ref") else ""
     print(f"  baseline {base['created'][:16]}  {base['docs']} docs  digest {base['digest']}{src}")
     print(f"  now      {len(snap['docs'])} docs  digest {snap['digest']}  "
