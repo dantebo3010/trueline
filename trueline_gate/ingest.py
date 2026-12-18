@@ -1,4 +1,4 @@
-"""Ingest an Obsidian vault into one normalised corpus.
+"""Ingest a folder of documents into one normalised corpus.
 
 Design rules, in order of importance:
 1. Nothing leaves the machine. No network calls here, ever.

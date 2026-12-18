@@ -8,7 +8,9 @@ rule here declares its basis, and the tool prints it:
   protocol     not a retrieval claim at all: what to do when the ground truth moved
 
 Nothing in this table is a claim about someone else's system. The numbers are ours,
-from results/ in this repo, and the two that did not work are in here as well.
+while building this tool, and the two that did not work are in here as well. The
+ablation runs behind them are not shipped: what a reader can check is the mechanism and the
+kind of evidence, not a file of numbers.
 """
 from __future__ import annotations
 
@@ -19,7 +21,7 @@ RULES: dict[str, dict] = {
         "evidence": ("the scanning tool answered 8 of 8 exactly, while the best ranked arm scored "
                      "0.036 recall@5 on the same questions and the gold note was reachable only "
                      "65% of the time at full depth"),
-        "source": "results/counting.json, results/matrix.json, results/mechanisms.json",
+        "source": "measured while building this tool; the ablation runs are not shipped in the repo",
     },
     "near-duplicate dilution": {
         "fix": "dedupe on ingest, keeping the newest copy of a near-identical note",
@@ -27,14 +29,15 @@ RULES: dict[str, dict] = {
         "evidence": ("the ranking-time version of this fix was tried and failed: collapsing "
                      "near-identical threads after ranking did not recover recall, so the fix has "
                      "to happen before indexing"),
-        "source": "docs/writeup.md, the thread-collapse negative result",
+        "source": "a negative result from building this tool: collapsing near-identical threads "
+                  "after ranking did not recover recall",
     },
     "term flood": {
         "fix": "strip repeated scaffolding before indexing",
         "basis": "measured",
         "evidence": ("stripping chat scaffolding and stopwords moved recall@5 from 0.066 to 0.115 "
                      "on the corpus that had boilerplate in it"),
-        "source": "results/mechanisms.json, m2_boilerplate",
+        "source": "the boilerplate ablation, run while building this tool",
     },
     "tag list": {
         "fix": "exclude index and tag notes from the index, or index their titles separately",
@@ -42,7 +45,7 @@ RULES: dict[str, dict] = {
         "evidence": ("no ablation of ours isolates tag notes. The boilerplate ablation points the same "
                      "way: short documents that repeat the query's terms outrank the notes that use them "
                      "(recall@5 0.066 to 0.115 once the scaffolding was stripped)"),
-        "source": "results/mechanisms.json, m2_boilerplate",
+        "source": "the boilerplate ablation, run while building this tool",
     },
     "recency": {
         "fix": "do not add a reranker without solving recency first",
@@ -50,14 +53,14 @@ RULES: dict[str, dict] = {
         "evidence": ("two thirds of the reranker's misses put an older note on top, 279 days older "
                      "at the median, and showing the date to the cross-encoder did not recover "
                      "recall at all (0.062 to 0.062)"),
-        "source": "results/mechanisms.json, m1_reranker",
+        "source": "the reranker ablation, run while building this tool",
     },
     "length": {
         "fix": "chunk long notes before indexing",
         "basis": "hypothesis",
         "evidence": ("no ablation of ours isolates length: the chunk sweep varied chunk size and "
                      "arms together, so this is a plausible fix, not a measured one"),
-        "source": "results/sweep.json",
+        "source": "the chunk-size sweep, run while building this tool",
     },
     "answer drift": {
         "fix": "re-baseline deliberately if the new answer is correct; otherwise stop importing copies",
