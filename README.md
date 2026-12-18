@@ -102,6 +102,22 @@ Read this before you rely on it.
 - Sometimes the move is correct. Then you re-baseline on purpose with `init --force`, and the diff of the baseline is the record of what changed.
 - Where it sits next to existing tools, and what it will never catch, is in [docs/positioning.md](docs/positioning.md).
 
+## Latency
+
+The baseline records the median retrieval time per question, and every gate prints the
+ratio. It is reported, not enforced, unless you ask:
+
+```bash
+verbatim gate --folder notes --latency-factor 3     # fail when the median triples
+```
+
+The default is advisory because timing on a shared runner is noisy, and a check that flaps
+is worse than no check. The tolerance is set from a measured noise floor rather than a
+round number: twelve runs of the same corpus on this box gave a coefficient of variation
+of 2.3% on the 61-note demo corpus and 3.6% on the 4,000-note one, with a max/min spread
+of 1.07x and 1.14x; with four busy cores competing it was 1.11x. A factor of 3 is about
+twenty-five times that spread, which is where the recommendation comes from.
+
 ## What a red gate looks like
 
 Real output, from the command `make demo-gate` runs:

@@ -61,6 +61,35 @@ class SecondShapeTest(unittest.TestCase):
         self.assertEqual(self.gate("quotes-imported"), 1)
 
 
+class LatencyGuardTest(unittest.TestCase):
+    """Reported always, blocking only when the caller names a factor."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.state = ROOT / "tests" / ".verbatim-latency"
+        subprocess.run([str(ROOT / "verbatim"), "--state", str(cls.state), "init",
+                        "--folder", str(DEMO / "corpus-v1"), "--force"],
+                       check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+
+    def gate(self, *extra: str) -> tuple[int, str]:
+        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(self.state), "gate",
+                            "--folder", str(DEMO / "corpus-v1"), "--fast", *extra],
+                           cwd=ROOT, capture_output=True, text=True)
+        return r.returncode, r.stdout
+
+    def test_it_reports_without_failing_by_default(self) -> None:
+        code, out = self.gate()
+        self.assertIn("latency", out)
+        self.assertIn("reported only", out)
+        self.assertEqual(code, 0)
+
+    def test_a_factor_makes_it_block(self) -> None:
+        # 0.01 means "fail if slower than a hundredth of the baseline", which any run is
+        code, out = self.gate("--latency-factor", "0.01")
+        self.assertEqual(code, 1, out)
+        self.assertIn("median retrieval time", out)
+
+
 class BM25PathsTest(unittest.TestCase):
     """The numpy path and the pure path must not disagree about a verdict."""
 
