@@ -314,13 +314,14 @@ class ExternalRetrieverTest(unittest.TestCase):
                                   "--retriever", "tests.fake_retriever:make_order"],
                                  cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(passing.returncode, 0, passing.stdout + passing.stderr)
+        self.assertIn("recall@5", passing.stdout)
         # the same corpus through a retriever that returns nothing: the gate must notice
         r = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
                             "--folder", str(DEMO / "corpus-v1"), "--fast",
                             "--retriever", "tests.fake_retriever:make_empty"],
                            cwd=ROOT, capture_output=True, text=True)
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("recall@5", r.stdout)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("different instrument", r.stdout + r.stderr)
 
     def test_swapping_the_retriever_is_reported_as_a_change_of_instrument(self) -> None:
         state = ROOT / "tests" / ".trueline-retriever2"
@@ -331,7 +332,7 @@ class ExternalRetrieverTest(unittest.TestCase):
                             "--folder", str(DEMO / "corpus-v1"), "--fast",
                             "--retriever", "tests.fake_retriever:make_empty"],
                            cwd=ROOT, capture_output=True, text=True)
-        self.assertIn("retriever changed", r.stdout)
+        self.assertIn("different instrument", r.stdout + r.stderr)
 
 
 class LatencyGuardTest(unittest.TestCase):

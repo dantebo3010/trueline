@@ -14,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, regress, retrievers
+from . import __version__, dense, regress, retrievers
 
 # Exit codes are a contract the action and any wrapper depends on:
 #   0  passed
@@ -142,9 +142,18 @@ def cmd_gate(a) -> int:
     if g.get("auto"):
         if len(g["arms"]) > 1:
             print(f"  auto  gating {', '.join(a for a, _ in g['arms'])}: a local embedding backend is installed")
-        else:
+        elif not dense.available():
             print("  auto  lexical only: no embedding backend installed, so the dense arms are not gated. "
                   "the `dense` extra (`pip install .[dense]`) adds them, offline after the first download")
+        elif not g.get("dense_note"):
+            print("  auto  lexical only: this baseline has no dense arms to compare against. "
+                  "`trueline init --full` stores them, then the dense and hybrid arms are gated too")
+    if g.get("diagnosis_instrument"):
+        print(f"  note  {g['diagnosis_instrument']}")
+    if g.get("dates_from_mtime"):
+        print(f"  note  {g['dates_from_mtime']} document(s) had no date of their own, so the "
+              f"recency questions use the file's modification time. A fresh clone with different "
+              f"mtimes gives a different digest for the same content; put a date in the note.")
     if g["embedder"]["changed"]:
         print(f"  embedding model {g['embedder']['was']} -> {g['embedder']['now']}")
     print()
@@ -290,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--folder", required=True)
     p.add_argument("--questions", type=int, default=0,
                    help="how many questions to build; 0 scales it with the corpus (40 up to a "
-                        "hundred documents, then half the document count, capped at 400)")
+                        "hundred documents, then half the document count, capped at 1000)")
     p.add_argument("--force", action="store_true", help="replace an existing baseline")
     p.add_argument("--full", action="store_true",
                    help="also store a dense and hybrid baseline (needs the dense extra)")

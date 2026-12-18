@@ -153,7 +153,7 @@ def to_html(g: dict[str, Any], folder: str = "", title: str = "trueline gate") -
   </table>
 
   <h2>Paired test</h2>
-  <p>{_e(paired_line)}</p>
+  <p>{paired_line}</p>
 
   <h2>What broke, and what to do</h2>
   {''.join(cards) if cards else '<p class="muted">Nothing to explain.</p>'}

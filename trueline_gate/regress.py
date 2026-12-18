@@ -268,6 +268,10 @@ def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
     baseline = {
         "created": datetime.now().isoformat(timespec="seconds"),
         "folder": snap["folder"], "digest": snap["digest"], "docs": len(snap["docs"]),
+        # a date taken from the file's mtime is a fact about the machine that ingested it,
+        # not about the note; recorded so a digest that moves for no visible reason is
+        # explainable rather than mysterious
+        "dates_from_mtime": sum(1 for d in snap["docs"] if d.get("date_confidence") == "mtime"),
         "questions": len(questions), "dev": dev, "sealed": sealed, "split_digest": split_digest,
         "k": K, "bm25": {"k1": BM25_K1, "b": BM25_B}, "arms": {arm: {"recall@k": s["recall@k"], "passed": s["passed"], "n": s["n"]}
                          for arm, s in scored.items()},
@@ -392,7 +396,7 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     baseline_k = baseline.get("k")
     if baseline_k and int(baseline_k) != int(k):
         raise SystemExit(f"this baseline was scored at k={baseline_k}, so a run at k={k} is not a "
-                         f"comparison. Drop --k, or re-init with --k {k}.")
+                         f"comparison. Drop --k, or re-init the baseline: `trueline init` always builds k=5.")
 
     snap = snapshot(folder, state)
     corpus = Corpus(snap["dir"])
@@ -418,17 +422,17 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     if full and embedder_changed:
         dense_note = (f"dense arms not gated: the baseline was built with {was_embedder} and this "
                       f"machine has {cur_embedder}. Re-init with the backend you want to hold.")
+    elif full and not dense.available():
+        dense_note = ("the dense arms need a model: `pip install 'trueline-gate[dense]'` and rerun "
+                      "with --full")
+    elif full and not baseline.get("per_question_full"):
+        dense_note = ("no dense baseline stored: run `trueline init --full` once on the model "
+                      "you trust, then gate --full compares against it")
     elif full:
-        if dense.available():
-            index = dense.DenseIndex(corpus, cache_path=state / "embeddings.json")
-            if baseline.get("per_question_full"):
-                arms += [("B", "dense"), ("D", "hybrid")]
-            else:
-                dense_note = ("no dense baseline stored: run `trueline init --full` once on the model "
-                              "you trust, then gate --full compares against it")
-        else:
-            dense_note = ("the dense arms need a model: `pip install 'trueline-gate[dense]'` and rerun "
-                          "with --full")
+        # the index costs a model download, so it is built only when the baseline has dense
+        # arms to compare against
+        index = dense.DenseIndex(corpus, cache_path=state / "embeddings.json")
+        arms += [("B", "dense"), ("D", "hybrid")]
 
     now = {arm: score(corpus, dev_qs, arm, k, index, retriever=retriever) for arm, _ in arms}
 
@@ -475,8 +479,13 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     was_retriever = baseline.get("retriever", "bm25")
     retriever_changed = (was_retriever, retriever_name) if was_retriever != retriever_name else None
     if retriever_changed:
-        failures.append(f"retriever changed: the baseline was built with {was_retriever}, "
-                        f"this run used {retriever_name}")
+        # Two different retrievers are two different instruments. Calling that a regression
+        # would exit 1 on a corpus that never moved, so it is a configuration error: exit 2,
+        # and nothing else in the run is graded.
+        raise SystemExit(f"the baseline was built with {was_retriever} and this run uses "
+                         f"{retriever_name}. A different retriever is a different instrument, so "
+                         f"the numbers are not comparable: re-init with the retriever you want to "
+                         f"hold, or gate without --retriever.")
 
 
 
@@ -550,7 +559,15 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
 
     same_corpus = baseline.get("digest") == snap["digest"]
     headroom = baseline["arms"].get("C", {}).get("recall@k", 0.0)
-    return {"snap": snap, "baseline": baseline, "deltas": deltas, "regressed": regressed,
+    if retriever is not None:
+        # the causes are computed by counting and by BM25 ranking over the corpus, whatever
+        # retriever produced the verdict; saying so is better than implying otherwise
+        diagnosis_instrument = ("the causes below were computed with BM25 ranking and term "
+                                "counting over the corpus, not with your retriever")
+    else:
+        diagnosis_instrument = ""
+    return {"diagnosis_instrument": diagnosis_instrument,
+            "snap": snap, "baseline": baseline, "deltas": deltas, "regressed": regressed,
             "paired": paired, "alpha": alpha, "auto": auto, "latency": latency,
             "latency_factor": latency_factor, "retriever_changed": retriever_changed, "k": k,
             "retriever": retriever_name,
@@ -558,7 +575,8 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
             "baseline_ref": baseline_ref, "same_corpus": same_corpus,
             "diagnoses": diagnoses, "causes": causes, "added": added, "removed": removed,
             "failed": bool(failures), "failures": failures, "warnings": warnings,
-            "tolerance": tolerance, "now": now,
+            "tolerance": tolerance,
+            "dates_from_mtime": baseline.get("dates_from_mtime", 0), "now": now,
             "questions": questions, "dev": dev_qs, "arms": arms, "dense_note": dense_note,
             "embedder": {"was": was_embedder, "now": cur_embedder, "changed": embedder_changed}}
 

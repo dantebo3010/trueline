@@ -21,12 +21,24 @@ import subprocess
 import sys
 from typing import Any
 
-try:  # mcp 2.x
-    from mcp.server.mcpserver import MCPServer as _Server
-except ImportError:  # pragma: no cover - mcp 1.x
-    from mcp.server.fastmcp import FastMCP as _Server  # type: ignore
-
 from . import __version__
+
+
+def _server_class():
+    """The SDK, or a message that names the extra rather than a traceback."""
+    try:  # mcp 2.x
+        from mcp.server.mcpserver import MCPServer
+        return MCPServer
+    except ImportError:
+        pass
+    try:  # mcp 1.x
+        from mcp.server.fastmcp import FastMCP
+        return FastMCP
+    except ImportError:
+        raise SystemExit("trueline-mcp needs the mcp extra: pip install 'trueline-gate[mcp]'")
+
+
+_Server = _server_class()
 
 server = _Server(
     name="trueline",

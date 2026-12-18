@@ -3,7 +3,7 @@ corpus-v1: 61 notes
 corpus-v2: 110 documents, 30 restatements of 5 notes, 20 meeting notes, 1 removed
 
 $ trueline --state .trueline-demo init --folder demo/corpus-v1
-trueline init  /workspace/verbatim-work/demo/corpus-v1
+trueline init  demo/corpus-v1
   61 documents, 25 questions (20 dev, 5 sealed, split a45176e200d9)
   arm C  recall@5 1.00   10/10 pass
   baseline stored in .trueline-demo/baseline.json, digest 61b4aec97a42
@@ -11,30 +11,28 @@ trueline init  /workspace/verbatim-work/demo/corpus-v1
   next: commit the baseline, then run `trueline gate` in CI
 
 $ trueline --state .trueline-demo gate --folder demo/corpus-v1
-trueline gate  /workspace/verbatim-work/demo/corpus-v1
-  baseline 2026-12-18T16:25  61 docs  digest 61b4aec97a42
+trueline gate  demo/corpus-v1
+  baseline 2026-12-18T17:01  61 docs  digest 61b4aec97a42
   now      61 docs  digest 61b4aec97a42  (+0, -0)
 
   arm C  bm25           recall@5 1.00 -> 1.00   +0.00   ok
-  latency  median 0.05 ms -> 0.05 ms  0.98x  (reported only)
+  latency  median 0.08 ms -> 0.08 ms  0.96x  (reported only)
 
   paired  arm C  no question changed state
   note: the baseline was built from this exact corpus, so nothing has moved. On a pull request pass --baseline-ref <base branch>.
-  no dense baseline stored: run `trueline init --full` once on the model you trust, then gate --full compares against it
   auto  lexical only: no embedding backend installed, so the dense arms are not gated. the `dense` extra (`pip install .[dense]`) adds them, offline after the first download
 
   no regression: every dev question that passed still passes
 
 $ trueline --state .trueline-demo gate --folder demo/corpus-v2
-trueline gate  /workspace/verbatim-work/demo/corpus-v2
-  baseline 2026-12-18T16:25  61 docs  digest 61b4aec97a42
+trueline gate  demo/corpus-v2
+  baseline 2026-12-18T17:01  61 docs  digest 61b4aec97a42
   now      110 docs  digest c21d92dc7c2e  (+50, -1)
 
   arm C  bm25           recall@5 1.00 -> 0.90   -0.10   FAIL
-  latency  median 0.05 ms -> 0.06 ms  1.18x  (reported only)
+  latency  median 0.08 ms -> 0.17 ms  2.04x  (reported only)
 
   paired  arm C  1 broke, 0 recovered of 1 questions that changed state  p=0.500 (alpha 0.05)  not distinguishable from noise
-  no dense baseline stored: run `trueline init --full` once on the model you trust, then gate --full compares against it
   auto  lexical only: no embedding backend installed, so the dense arms are not gated. the `dense` extra (`pip install .[dense]`) adds them, offline after the first download
 
   3 counting answer(s) moved because the corpus grew, which is arithmetic, not a regression: 4 to 24 (20 added notes mention it), 9 to 15 (6 added notes mention it), 9 to 15 (6 added notes mention it)
