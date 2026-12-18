@@ -9,17 +9,6 @@ You change a chunker, re-import a folder, or add a week of meeting notes, and se
 
 **Trueline answers "did my last change make retrieval worse", not "how good is my retrieval".** It records a baseline of the questions your corpus can answer, re-runs the same questions on every change, and exits 1 with the cause and the fix when one stops working. No key, no model, no network.
 
-```bash
-git clone https://github.com/phanindrasai27/trueline && cd trueline
-pip install .                    # not on PyPI yet; the package will be trueline-gate
-```
-
-When it is published the package name will be **`trueline-gate`, not `trueline`**: there is
-an unrelated, dormant `trueline` on PyPI (a spec-driven-development tool for Claude Code),
-and `pip install trueline` gets you that one, along with a `trueline` command of its own.
-Until the first release, install from the repo as above; see
-[the troubleshooting note](#pip-install-trueline-installed-something-else).
-
 ## Why a percentage threshold is not enough
 
 4,000 notes, 264 questions of which 205 are dev, 87 with an answer that currently comes back. Five notes get flooded with short notes repeating their words, the shape an index dump leaves behind. Six questions stop working. Recall falls 4.0%.
@@ -60,6 +49,17 @@ $ make demo-gate
 When a question breaks, the gate prints its id, and `trueline explain <id> --folder notes`
 takes that one apart. The ids are derived from your corpus, so the id to paste is the one
 the gate printed rather than one from this page.
+
+```bash
+git clone https://github.com/phanindrasai27/trueline && cd trueline
+pip install .                    # not on PyPI yet; the package will be trueline-gate
+```
+
+When it is published the package name will be **`trueline-gate`, not `trueline`**: there is
+an unrelated, dormant `trueline` on PyPI (a spec-driven-development tool for Claude Code),
+and `pip install trueline` gets you that one, along with a `trueline` command of its own.
+Until the first release, install from the repo as above; see
+[the troubleshooting note](#pip-install-trueline-installed-something-else).
 
 ## What it does not do
 
@@ -383,6 +383,8 @@ the baseline and a regression has little room to fall into. The gate says so its
 the baseline's own recall is below half, because a gate with no headroom is a gate that
 cannot see much.
 
+
+How the pieces fit, and which file owns which mechanism: `docs/architecture.md`.
 
 ## The prescription is the point
 

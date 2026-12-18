@@ -6,6 +6,17 @@ numbers your change touches, or say in the pull request which claim is now stale
 that makes the tool more sophisticated without making it catch more real regressions is
 not an improvement, and the project would rather hear that than have it shipped.
 
+## Running the tests
+
+```bash
+make test          # python -m unittest discover -s tests -p "test_*.py"
+make acceptance    # runs every command block in README.md in a fresh virtualenv
+```
+
+`make test` needs nothing beyond the package itself. `make acceptance` needs a
+network once, for the virtualenv it builds, and it is the job that keeps the README
+honest: a stale command in it fails the build instead of misleading a reader.
+
 ## Getting set up
 
 ```bash

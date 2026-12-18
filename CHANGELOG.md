@@ -1,7 +1,13 @@
 # Changelog
 
 Every number below was measured on the machine described in `docs/benchmarks.md` (1 vCPU,
-Xeon 8375C, 2 GB RAM, Python 3.10). Corpora are the ones in this repo unless stated.
+Xeon 8375C, 2 GB RAM, Python 3.10), on a corpus the repository can rebuild: the demo corpora
+from `demo/make_demo.py`, 4,000 and 50,000 documents from `tools/make_wide.py`, or the
+fixtures. A figure whose corpus is not one of those does not belong here.
+
+## Unreleased
+
+Nothing yet. The next release will be 0.2.0, the first on PyPI; see the release workflow.
 
 ## 0.2.0
 
