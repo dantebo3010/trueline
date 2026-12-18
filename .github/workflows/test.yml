@@ -3,6 +3,32 @@ name: test
 on: [push, pull_request]
 
 jobs:
+  # The fast path on every supported interpreter: no model, no download, seconds.
+  matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: pip install .
+      - name: Test suite
+        run: python -m unittest discover -s tests -p "test_*.py"
+      - name: The demo gate passes on the corpus it was built from, and fails on the one that moved
+        run: |
+          python demo/make_demo.py
+          verbatim --state .verbatim-demo init --folder demo/corpus-v1
+          verbatim --state .verbatim-demo gate --folder demo/corpus-v1
+          if verbatim --state .verbatim-demo gate --folder demo/corpus-v2; then
+            echo "the gate passed a corpus that regressed"; exit 1
+          fi
+
+  # The retrieval stack, on one interpreter, because it downloads torch.
   harness:
     runs-on: ubuntu-latest
     steps:
