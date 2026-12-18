@@ -12,7 +12,9 @@ retrieval-only gate misses by construction.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+from pathlib import Path
 
 DEFAULT_MODEL = os.environ.get("VERBATIM_EMBED_MODEL", "BAAI/bge-small-en-v1.5")
 
@@ -80,13 +82,59 @@ class Embedder:
         return f"{self.backend}:{self.model_id}:{len(probe)}:{digest}"
 
 
-class DenseIndex:
-    """Cosine top-k over the whole corpus, built once per run."""
+CACHE_VERSION = 1
 
-    def __init__(self, corpus, embedder: Embedder | None = None):
+
+def _cache_key(model_id: str, text: str) -> str:
+    return hashlib.sha256(f"{CACHE_VERSION}\n{model_id}\n{text}".encode()).hexdigest()
+
+
+def _load_cache(path) -> dict:
+    try:
+        raw = path.read_text(encoding="utf-8")
+        data = json.loads(raw)
+        if data.get("version") != CACHE_VERSION:
+            return {}
+        return data.get("vectors", {})
+    except Exception:
+        return {}
+
+
+def _save_cache(path, model_id: str, vectors: dict) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"version": CACHE_VERSION, "model": model_id, "vectors": vectors}),
+                        encoding="utf-8")
+    except Exception:
+        pass  # a cache that cannot be written is not an error, it is a slower run
+
+
+class DenseIndex:
+    """Cosine top-k over the whole corpus, built once per run.
+
+    Vectors are cached by content hash inside the state directory, so a gate that runs
+    again on an unchanged corpus embeds nothing. That is the difference between the dense
+    arms being the honest default and them being too slow to run per push.
+    """
+
+    def __init__(self, corpus, embedder: Embedder | None = None, cache_path=None):
         self.corpus = corpus
         self.embedder = embedder or Embedder()
-        self.vectors = self.embedder.encode([f"{d.title}\n{d.text}" for d in corpus.docs])
+        texts = [f"{d.title}\n{d.text}" for d in corpus.docs]
+        self.cached = 0
+        self.computed = 0
+        cache = _load_cache(Path(cache_path)) if cache_path else {}
+        keys = [_cache_key(self.embedder.model_id, t) for t in texts]
+        missing = [(i, t) for i, (k, t) in enumerate(zip(keys, texts)) if k not in cache]
+        if missing:
+            fresh = self.embedder.encode([t for _, t in missing])
+            for (i, _), vec in zip(missing, fresh):
+                cache[keys[i]] = [round(v, 6) for v in vec]
+            self.computed = len(missing)
+            if cache_path:
+                _save_cache(Path(cache_path), self.embedder.model_id, cache)
+        self.cached = len(texts) - self.computed
+        self.vectors = [cache[k] for k in keys]
 
     def search(self, query: str, k: int = 10) -> list[tuple[str, float]]:
         qv = self.embedder.encode([query])[0]

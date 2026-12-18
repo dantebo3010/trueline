@@ -116,10 +116,22 @@ def _label_before(sentence: str, value: str, corpus_text: str = "") -> str:
     return keep[-1].lower()
 
 
+def caps(limit: int) -> dict[str, int]:
+    """How many questions to take from each family.
+
+    The floor is what this tool shipped with (8, 8, 6, 8), so a small corpus gets exactly
+    the question set it always did. Above that the families fill the limit the caller asked
+    for, which is what gives a paired test something to be significant on.
+    """
+    per = max(8, limit // 5)
+    return {"identifier": per, "lexical": per, "recency": max(6, limit // 8), "counting": per}
+
+
 def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
     """Return a deterministic question set for this corpus."""
     if not docs:
         return []
+    cap = caps(limit)
     df = _df(docs)
     n = len(docs)
     qs: list[dict] = []
@@ -134,7 +146,7 @@ def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
     # identifier: a reference number, or a number with a unit, named by its label
     per = 0
     for d in order:
-        if per >= 8:
+        if per >= cap["identifier"]:
             break
         body = d["text"]
         m = REF.search(body)
@@ -158,7 +170,7 @@ def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
     # lexical: the note's most distinctive sentence
     per = 0
     for d in order:
-        if per >= 8:
+        if per >= cap["lexical"]:
             break
         best, best_score = None, 0.0
         for s in _sentences(d["text"]):
@@ -189,7 +201,7 @@ def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
                         by_term[t].append((d.get("date") or "", d["id"], value))
     rec = 0
     for term in sorted(by_term, key=lambda t: hashlib.sha1((seed + t).encode()).hexdigest()):
-        if rec >= 6:
+        if rec >= cap["recency"]:
             break
         rows = sorted(set(by_term[term]))
         if len({v for _, _, v in rows}) < 2 or len({i for _, i, _ in rows}) < 2:
@@ -206,7 +218,7 @@ def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
     lo, hi = 3, max(4, n // 6)
     cands = [t for t, c in df.items() if lo <= c <= hi and len(t) >= 5 and t not in WEAK]
     cands.sort(key=lambda t: hashlib.sha1((seed + "c" + t).encode()).hexdigest())
-    for term in cands[:8]:
+    for term in cands[:cap["counting"]]:
         count = sum(1 for d in docs if term in f"{d['title']} {d['text']}".lower())
         add("counting", f"How many notes mention {term}?", str(count), [], method="scan the corpus")
 

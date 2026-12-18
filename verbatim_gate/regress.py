@@ -174,7 +174,18 @@ def _dev(questions: list[dict], baseline: dict) -> list[dict]:
 
 # ----------------------------------------------------------------------- init
 
-def init(folder: str, limit: int = 40, state: Path = STATE, force: bool = False,
+def default_questions(docs: int) -> int:
+    """How many questions a corpus of this size is worth asking.
+
+    Forty is enough for a notebook and useless where a small regression flips a handful of
+    questions: at 23 dev questions one flip is 4% and two are 9%, so a percentage threshold
+    does all the work and a paired test has no power. Above a hundred documents the set
+    grows with the corpus, up to a ceiling that keeps a gate under a minute.
+    """
+    return max(40, min(400, docs // 2))
+
+
+def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
          full: bool = False) -> dict:
     if (state / "baseline.json").exists() and not force:
         raise SystemExit(f"a baseline already exists in {state}: pass --force to replace it")
@@ -182,6 +193,8 @@ def init(folder: str, limit: int = 40, state: Path = STATE, force: bool = False,
     snap = snapshot(folder, state)
     if not snap["docs"]:
         raise SystemExit(f"no readable .md or .txt notes under {snap['folder']}")
+    if not limit:
+        limit = default_questions(len(snap["docs"]))
     questions = qgen.generate(snap["docs"], limit=limit, seed=snap["digest"])
     if not questions:
         raise SystemExit("could not build a question set from this corpus")
@@ -194,7 +207,7 @@ def init(folder: str, limit: int = 40, state: Path = STATE, force: bool = False,
     scored = {arm: score(corpus, dev_qs, arm) for arm, _ in FAST_ARMS}
     embedder = dense.configured()
     if full and dense.available():
-        index = dense.DenseIndex(corpus)
+        index = dense.DenseIndex(corpus, cache_path=state / "embeddings.json")
         for arm, _ in (("B", "dense"), ("D", "hybrid")):
             scored[arm] = score(corpus, dev_qs, arm, K, index)
     baseline = {
@@ -329,7 +342,7 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     dense_note = ""
     if full:
         if dense.available():
-            index = dense.DenseIndex(corpus)
+            index = dense.DenseIndex(corpus, cache_path=state / "embeddings.json")
             if baseline.get("per_question_full"):
                 arms += [("B", "dense"), ("D", "hybrid")]
             else:

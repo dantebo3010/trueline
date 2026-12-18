@@ -213,7 +213,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("init", help="build questions, seal a split, store a baseline")
     p.add_argument("--folder", required=True)
-    p.add_argument("--questions", type=int, default=40)
+    p.add_argument("--questions", type=int, default=0,
+                   help="how many questions to build; 0 scales it with the corpus (40 up to a "
+                        "hundred documents, then half the document count, capped at 400)")
     p.add_argument("--force", action="store_true", help="replace an existing baseline")
     p.add_argument("--full", action="store_true",
                    help="also store a dense and hybrid baseline (needs the dense extra)")
