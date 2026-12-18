@@ -2,9 +2,36 @@
 
 Retrieval rots silently. Someone imports a folder twice, adds a meeting-notes dump, or re-chunks the index, and search gets worse with no error, no failing test, nothing in the logs.
 
-This is the test that catches it. It builds a question set from your notes by rule, stores a baseline, and on every change re-runs the same questions and fails the build when retrieval regressed, naming the mechanism and the fix.
+This is the test that catches it, and it is built around one example.
 
-No API key, no model, no network, no dependencies. Pure Python, and the fast path runs in about a second.
+## The failure it exists for
+
+A corpus of 4,000 notes, 205 dev questions, recall 0.57. Five of the notes the questions
+point at get flooded with short notes that repeat their words, the shape an index dump
+leaves behind. Seven questions stop working. Recall falls 4.0%.
+
+A 5% threshold passes that change. It is under tolerance, and the average moved by less
+than the number someone picked. `python -m tools.show_gap` reproduces it, and the tool
+prints both verdicts:
+
+```console
+7 of 205 dev questions regressed, 2 causes:
+   5  tag list    8 added notes are shorter than half the gold note and carry 2 of the question's terms, ...
+   2  unclear     checked 8 added documents above the gold note: ...
+
+aggregate guard (5% tolerance): drop +0.040 -> pass
+paired test (alpha 0.05):       p=0.008 -> FAIL
+```
+
+The paired test is McNemar's exact test on the questions that changed state: if the change
+is noise, each flip is a coin, so seven flips in one direction and none in the other is
+not noise. That is the whole thesis. A threshold asks whether the average moved enough. A
+test asks whether the change is distinguishable from chance on the same questions, and
+names what broke.
+
+The corpus generator behind that example is in the repo (`tools/make_wide.py`), synthetic,
+fixed seed, stated model of what a corpus is. The numbers above are from a run, not from a
+wish.
 
 ## In one command
 
@@ -12,14 +39,19 @@ No API key, no model, no network, no dependencies. Pure Python, and the fast pat
 $ make demo-gate
 ```
 
-That builds two corpora from scratch, gates the one the baseline was built from, then gates the one that moved. From a bare clone with Python 3.9 or newer and nothing else installed. If you would rather not use make, the same three commands are under [Run it by hand](#run-it-by-hand).
+That builds two corpora from scratch, gates the one the baseline was built from, then
+gates the one that moved: the first passes, the second exits 1 and names the causes. From
+a bare clone with Python 3.9 or newer and nothing else installed. If you would rather not
+use make, the same three commands are under [Run it by hand](#run-it-by-hand).
 
 ## What it actually does
 
 - `init --folder PATH` reads the folder, derives a question set from the notes by rule with the answers taken verbatim from the notes, seals a slice of it by hash, and stores a baseline in `.verbatim/`. It never writes into the folder it indexes.
-- `gate --folder PATH` re-runs those same questions against the corpus as it is now, compares to the baseline, names the mechanism behind each question that stopped working, and exits 1. This is the CI surface. It gates every arm the machine can actually run: with a local embedding backend installed (`pip install 'verbatim-gate[dense]'`, keyless, offline after the first download) that is lexical, dense and hybrid; without one it says so and gates lexical only. `--fast` forces lexical, `--full` forces the dense arms.
+- `gate --folder PATH` re-runs those same questions against the corpus as it is now, decides with the paired test and the aggregate guard, names the mechanism behind each question that stopped working, and exits 1. This is the CI surface. It gates every arm the machine can actually run: with a local embedding backend installed (`pip install 'verbatim-gate[dense]'`, keyless, offline after the first download) that is lexical, dense and hybrid; without one it says so and gates lexical only. `--fast` forces lexical, `--full` forces the dense arms.
 - `run --folder PATH` shows every retrieval arm the machine can run, one verdict, and a prescription, for when you want to know how the corpus ranks before you gate it.
 - `explain ID --folder PATH` takes one failed question apart: baseline rank, rank now, what got above it, the cause, the fix and the basis for the fix.
+
+State lives in `.verbatim/` next to where you run it, never inside the folder being indexed: pointing this at a vault does not write a byte into that vault.
 
 ## The numbers, from runs in this repo
 
@@ -34,32 +66,6 @@ Demo corpora, `python demo/make_demo.py`: 61 dated notes, then the same journal 
 The same gate on a corpus of seven short notes of my own, where nothing moved: 12 questions (11 dev, 1 sealed), recall@5 1.00, exit 0. Adding two notes kept it at 1.00, so it did not cry wolf on ordinary growth.
 
 Full-arm numbers, on a synthetic 174-note corpus with 24 ground-truth questions, CPU only: dense 0.32, BM25 0.41, hybrid RRF 0.46, hybrid plus cross-encoder rerank 0.19 recall@5. The reranker losing to plain BM25 is the finding the writeup in `docs/` is about, and it is reported as a negative result rather than tuned away.
-
-## Does the paired test earn its place?
-
-Yes, and it is reproducible. `python -m tools.show_gap` builds the wide synthetic corpus
-(`tools/make_wide.py`: 4,000 notes, 250 subjects, no duplicates, generated from a fixed
-seed), baselines it, then floods five of the gold notes with eight short term-flood notes
-each. Real output:
-
-```console
-7 of 205 dev questions regressed, 2 causes:
-   5  tag list    8 added notes are shorter than half the gold note and carry 2 of the question's terms, ...
-   2  unclear     checked 8 added documents above the gold note: ...
-
-aggregate guard (5% tolerance): drop +0.040 -> pass
-paired test (alpha 0.05):       p=0.008 -> FAIL
-```
-
-Recall fell 4.0%, inside the 5% tolerance, so the percentage guard passes a change that
-broke seven questions. The paired test sees six flips against none the other way on the
-same question set and fails it. That is the slope a threshold cannot see, and it needs a
-corpus large enough to see it on: at 23 dev questions the same seven flips would be a 30%
-drop and the threshold would fire anyway.
-
-The generator is a fixture, not a feature: it exists so anyone can check the gate's
-decisions at a size where the statistics matter, and it is stated as a model rather than
-tuned. Every file it writes is marked `synthetic: true`.
 
 ## Point it at your own notes
 
