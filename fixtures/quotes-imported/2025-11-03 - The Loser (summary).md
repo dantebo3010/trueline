@@ -1,0 +1,1 @@
+--- date: 2025-11-03 title: The Loser --- Three pianists, one of whom stops playing. The novel

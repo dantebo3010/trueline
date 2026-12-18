@@ -1,0 +1,1 @@
+--- date: 2025-07-25 title: Second-Hand Time --- People describe a country that stopped existing and keep

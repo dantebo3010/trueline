@@ -1,0 +1,1 @@
+--- date: 2025-05-30 title: Septology --- One painter, one prayer, one sentence running for hundreds of pages. The

@@ -170,7 +170,10 @@ def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
                 best, best_score = s, score
         if not best:
             continue
-        anchors = sorted({t for t in _terms(best)}, key=lambda t: df.get(t, 0))[:3]
+        # tie-break on the term itself. A bare df sort leaves equal-frequency terms in set
+        # order, which follows PYTHONHASHSEED and the interpreter build, so the same corpus
+        # could produce a different question set, and a different verdict, elsewhere
+        anchors = sorted({t for t in _terms(best)}, key=lambda t: (df.get(t, 0), t))[:3]
         if len(anchors) < 2:
             continue
         add("lexical", f"What did I write about {anchors[0]} and {anchors[1]}?", best.strip(), [d["id"]])

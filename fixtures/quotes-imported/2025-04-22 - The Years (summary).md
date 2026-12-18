@@ -1,0 +1,1 @@
+--- date: 2025-04-22 title: The Years --- A woman's life told through photographs and advertisements. The

@@ -218,7 +218,7 @@ Measured here: the dense arms take 1.3 s to index 61 notes and about 2 s for 110
 
 ## A second corpus shape
 
-`fixtures/quotes` is 24 short notes about films and books: no identifiers, no numbers, no dates in the prose. The question set that comes out of it is lexical and counting only, which is the point: the tool has to work on a shape it was not designed around. `fixtures/quotes-imported` is the same vault after a tidy-up added a tag note per source note and renamed one. `fixtures/expected.json` records what the gate should say about each, and `tests/test_regress.py` asserts it.
+`fixtures/quotes` is 24 short notes about films and books: no identifiers, no numbers, no dates in the prose. The question set that comes out of it is lexical and counting only, which is the point: the tool has to work on a shape it was not designed around. `fixtures/quotes-imported` is the same vault after an import added a tag note and a truncated summary note per source note and renamed one. `fixtures/expected.json` records what the gate should say about each, and `tests/test_regress.py` asserts it.
 
 ## How the questions are made
 

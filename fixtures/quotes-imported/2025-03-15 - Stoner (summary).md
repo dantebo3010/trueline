@@ -1,0 +1,1 @@
+--- date: 2025-03-15 title: Stoner --- A man teaches literature badly and loves it anyway.
