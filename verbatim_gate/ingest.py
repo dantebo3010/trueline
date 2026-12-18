@@ -129,7 +129,7 @@ def ingest(vault: Path, out: Path, level: str = "L3") -> dict:
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
         for name in files:
             p = Path(root) / name
-            if p.suffix.lower() not in TEXT_SUFFIXES:
+            if p.suffix.lower() not in SUFFIXES:
                 continue
             rel = p.relative_to(vault)
             raw, status = extract(p)

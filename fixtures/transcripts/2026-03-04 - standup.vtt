@@ -1,0 +1,13 @@
+WEBVTT
+
+1
+00:00:01.000 --> 00:00:06.000
+Priya: The ingest timeout is 45 seconds now, up from 30, and nothing has timed out since.
+
+2
+00:00:06.500 --> 00:00:11.000
+Arun: The queue alert still fires at 800 messages, which is too early on Mondays.
+
+3
+00:00:11.500 --> 00:00:16.000
+Priya: Agreed, we can move it to 1200 once the dashboard catches up.

@@ -188,7 +188,25 @@ verbatim gate --folder notes --baseline-ref origin/main
 
 ## What it reads
 
-Markdown, plain text, HTML, `.docx` and PDF. HTML and docx are parsed with the standard library; PDF needs one optional dependency:
+Markdown, plain text, HTML, `.docx`, PDF, source code and transcripts (`.vtt`, `.srt`).
+HTML and docx are parsed with the standard library; PDF needs one optional dependency.
+Transcripts lose their cue numbers and timings and keep who said what, because a
+transcript cut into two-second cues is not retrieval evidence.
+
+Each format has a fixture in this repo and a measured question count, so the claim is a
+number rather than an adjective:
+
+| fixture | documents | questions the gate derives | dev / sealed |
+|---|---|---|---|
+| `fixtures/code` (Python, JS, Go, Rust, SQL, shell) | 6 | 12 | 10 / 2 |
+| `fixtures/transcripts` (three standups, three speakers each) | 3 | 15 | 12 / 3 |
+| `fixtures/pdf` (two printed runbooks) | 2 | 7 | 7 / 0 |
+| `fixtures/quotes` (a second shape: short notes, no dates in prose) | 24 | 17 | 11 / 6 |
+
+`python -m tools.make_formats` regenerates the first three from a fixed seed; the numbers
+above are what `verbatim init --folder <fixture>` prints. Code files over 400 KB are
+reported as too big rather than indexed, because generated and minified files add noise
+rather than evidence.
 
 ```bash
 pip install "verbatim-gate[docs]"     # pypdf, for PDF only

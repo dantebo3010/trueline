@@ -1,0 +1,13 @@
+WEBVTT
+
+1
+00:00:01.000 --> 00:00:07.000
+Meera: The retry budget of four attempts covered every failure this week.
+
+2
+00:00:07.500 --> 00:00:12.000
+Arun: The batch size is 500 now and the import takes eleven minutes.
+
+3
+00:00:12.500 --> 00:00:17.000
+Priya: The ingest timeout stays at 45 seconds.
