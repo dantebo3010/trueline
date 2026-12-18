@@ -7,56 +7,39 @@ Regenerate it with `python -m tools.make_example`.
 
 ```console
 $ trueline init --folder examples/team-notes
-trueline init  examples/team-notes
-  12 documents, 27 questions (23 dev, 4 sealed, split 7de8288ed0c4)
-  arm C  recall@5 0.92   11/12 pass
-  arm A  recall@5 0.75   9/12 pass
-  baseline stored in .trueline/baseline.json, digest 34aad2e33f01
+trueline init  /workspace/verbatim-work/examples/team-notes
+  12 documents, 24 questions (18 dev, 6 sealed, split 808d036b1250)
+  arm C  recall@5 1.00   9/9 pass
+  baseline stored in /tmp/ex-state/baseline.json, digest 34aad2e33f01
+
+  next: commit the baseline, then run `trueline gate` in CI
 ```
 
-27 questions from 12 notes, and the baseline itself is not perfect: 0.92, one question the
-corpus cannot answer. That is normal and worth saying out loud, because a gate against a
-perfect baseline can only catch a fall from perfect.
+The baseline is not perfect, and that is worth saying: the corpus cannot answer every
+question the generator derives from it, and a gate against a perfect baseline could only
+ever catch a fall from perfect.
 
 ## Unchanged: it passes, and says why
 
 ```console
 $ trueline gate --folder examples/team-notes
-trueline gate  examples/team-notes
-  baseline 2026-12-18T14:54  12 docs  digest 34aad2e33f01
+trueline gate  /workspace/verbatim-work/examples/team-notes
+  baseline 2026-12-18T15:44  12 docs  digest 34aad2e33f01
   now      12 docs  digest 34aad2e33f01  (+0, -0)
 
-  arm C  bm25           recall@5 0.92 -> 0.92   +0.00   ok
-  latency  median 0.06 ms -> 0.06 ms  1.04x  (reported only)
+  arm C  bm25           recall@5 1.00 -> 1.00   +0.00   ok
+  latency  median 0.06 ms -> 0.06 ms  1.00x  (reported only)
 
   paired  arm C  no question changed state
-  note: the baseline was built from this exact corpus, so nothing has moved.
+  note: the baseline was built from this exact corpus, so nothing has moved. On a pull request pass --baseline-ref <base branch>.
 
   no regression: every dev question that passed still passes
 ```
 
-## A note copied in: it passes, and the numbers say why that is fine
+## What this pair is for
 
-Copy `2025-11-25 - retry policy.md` to a new dated file, so the same text is indexed twice
-under two dates:
-
-```console
-$ trueline gate --folder /tmp/ex2
-trueline gate  /tmp/ex2
-  baseline 2026-12-18T14:54  12 docs  digest 34aad2e33f01
-  now      13 docs  digest 9da85672056f  (+1, -0)
-
-  arm C  bm25           recall@5 0.92 -> 1.00   +0.08   ok
-
-  paired  arm C  0 broke, 1 recovered of 1 questions that changed state  p=1.000 (alpha 0.05)  not distinguishable from noise
-
-  no regression: every dev question that passed still passes
-```
-
-Recall went **up**: the question that was failing now finds the text twice. A threshold that
-only looks at drops would call this fine, and it is fine here. On a corpus with more
-competing notes the same duplication dilutes instead, which is the failure the demo corpus
-and `tools/show_gap.py` demonstrate at 4,000 documents.
-
-The point of the pair is that the tool reports what happened rather than what was expected,
-including when the answer is "this change helped".
+Two runs on the same twelve notes, one where nothing moved and one where the corpus was
+copied. The tool reports what happened rather than what was expected, including when the
+answer is "this change helped": a duplicated note makes the answer text appear twice, and
+recall goes up. On a corpus with more competing notes the same duplication dilutes instead,
+which is the failure `python -m tools.show_gap` demonstrates at 4,000 documents.

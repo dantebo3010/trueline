@@ -14,8 +14,9 @@ question set has to be a function of the corpus and nothing else.
 So: questions are derived from the notes themselves, in families that map to the ways
 retrieval actually fails (an identifier, a date, a restatement, a count, a question the
 corpus cannot answer). The answer is taken verbatim from the note. If the question is
-unanswerable by construction it is dropped, not guessed at. The whole set is deterministic:
-same corpus, same questions, same split, on any machine, forever.
+unanswerable by construction it is dropped, not guessed at. The set is deterministic: equal
+frequency ties break on `(df, term)` rather than on set order, so the same corpus yields the
+same questions and the same sealed split on any machine.
 
 The cost is real and worth naming: these questions are blunter than a good human set. They
 are also auditable in a way a generated set is not, and they never cost money to re-run.
@@ -35,8 +36,8 @@ the README is a case where the percentage passes and the test does not.
 ## The cause is a rule with a measurement behind it
 
 When a question breaks, `explain` compares the corpus before and after and names the
-mechanism: near-duplicate dilution, term flood, length shift, answer drift, an identifier
-split by chunking. Each rule carries the evidence for its fix, and some of that evidence is
+mechanism. The vocabulary is the 9 entries in `trueline_gate/rules.py`, and it is
+closed: `answer drift`, `counting`, `length`, `near-duplicate dilution`, `note removed`, `recency`, `tag list`, `term flood`, `unclear`. A rule that does not fit is reported as `unclear` rather than stretched. Each rule carries the evidence for its fix, and some of that evidence is
 negative: the near-duplicate fix says the ranking-time version was tried and did not recover
 recall, which is why the fix has to happen before indexing.
 

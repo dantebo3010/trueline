@@ -26,8 +26,12 @@ bare interpreter. numpy, fastembed and pypdf are optional and only widen what ru
 - A behaviour change comes with a test that would fail without it. The two bugs this repo
   found in its own history were both caught by an assertion that had been written for a
   different reason.
-- If the change affects a number in the README, `docs/benchmarks.md` or
-  `fixtures/expected.json`, update it in the same commit and say what moved.
+- If the change affects a number in the README, `docs/benchmarks.md`, `CHANGELOG.md`,
+  `examples/README.md` or `fixtures/expected.json`, re-measure it on your machine and put
+  the new value in the same commit. `tests/test_regress.py` asserts the expected fixture, so
+  a stale one fails the build rather than drifting.
+- If the change touches the question generator, regenerate `demo/transcript.txt` with a real
+  run: it is quoted on the front page.
 - No network in tests, no keys, no sleeps longer than a second.
 
 ## Where things are

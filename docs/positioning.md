@@ -4,7 +4,7 @@ One page, written after checking the tools this would sit next to, from their do
 
 ## What already exists
 
-The offline, keyless, CI regression gate is not a new idea. At least six projects shipped it in 2026, and two of them are better at parts of it than this one:
+The offline, keyless, CI regression gate is not a new idea. Thirteen projects are in the table below. Several are better than this one at parts of it, and two are close enough that the difference is worth naming: `rag-ci` gates a corpus in CI with a paired bootstrap interval, and `rag-eval` separates retrieval from generation.
 
 | Tool | Corpus-derived questions with extracted answers | CI gate against a stored baseline | Names the cause, prescribes a fix | No key, no network |
 |---|---|---|---|---|
@@ -35,7 +35,7 @@ Two things, and neither is a moat:
 - **A dense-only regression.** The default gate is lexical. It catches an embedding-model swap by fingerprint, but not a model that is quietly different under the same name, and not a dense arm degrading for its own reasons. That needs `--full` and a model.
 - **Answer quality.** No model runs, so nothing here judges whether an answer reads well. It judges whether the note that answers a question still reaches the top of the list, and whether a count is still a count.
 - **A corpus that is wrong.** If the note itself is wrong, the gate is happy. It tests retrieval against the record, not the record against the world.
-- **Scale.** 28 questions on 61 notes is a smoke test sized to run on every push. It is not a benchmark, and a two-point move on 23 dev questions is noise. At 10,000 documents the gate still runs in 7 seconds, but BM25 itself only scores 0.29 recall@5 there, so a regression has nowhere to fall from and the gate says so.
+- **Scale.** 28 questions on 61 notes is a smoke test sized to run on every push. It is not a benchmark, and a two-point move on 23 dev questions is noise. At 10,000 documents the gate runs in 1.5 s cold and 1.3 s warm, but BM25 itself only scores 0.26 recall@5 there, so a regression has nowhere to fall from and the gate says so.
 - **False alarms.** On the ten-case precision bench it caught every degradation that changed retrieval and raised no false alarm on the five clean moves. One injected change had no effect at that corpus size and is reported as such rather than counted as a catch.
 
 ## Who should use it

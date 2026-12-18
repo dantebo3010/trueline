@@ -8,14 +8,15 @@ Xeon 8375C, 1 GB RAM, Python 3.10). Corpora are the ones in this repo unless sta
 ### The gate decides on a paired test, not only a threshold
 `gate` runs McNemar's exact test on the questions that changed state (`--alpha`, default
 0.05) and keeps the 5% aggregate drop as a second guard. Measured on the wide synthetic
-corpus (`python -m tools.show_gap`): seven of 205 dev questions break, recall falls 4.0%,
+corpus (`python -m tools.show_gap`): six of 205 dev questions break, recall falls 4.0%,
 inside the tolerance, so the old percentage-only guard passed it; the paired test fails it
-at p=0.008. On the demo and fixture corpora the two guards agree, and the README says so.
+at p=0.016. On the demo and fixture corpora the two guards agree, and the README says so.
 
 ### Question sets scale with the corpus
 The families were capped at 8, 8, 6, 8, so no corpus produced more than about 28
-questions. The cap is now a floor: 40 questions up to a hundred documents, then half the
-document count, capped at 1,000. Demo 28 and fixtures 17 are unchanged, split digests
+questions. The per-family caps are no longer a hard ceiling of 30: they scale with the document
+count, up to 1,000 questions, and the demo went from 28 questions to 25 once the recency
+family stopped asking about words the corpus does not use as nouns. Demo 28 and fixtures 17 are unchanged, split digests
 included; a 466-note vault goes from 21 questions to 97 (78 dev).
 
 ### Dense arms are the default when the machine can run them
@@ -67,6 +68,16 @@ of instrument and fails, because a drop against a different retriever is not a r
 refused, how many cited the note the answer came from, and how many contained the expected
 answer verbatim. `--judge` adds a model and refuses to run without `TRUELINE_LLM_URL`. The
 gate never calls it.
+
+### The old harness is gone
+The tree carried two projects: this four-verb gate and an older multi-arm eval harness.
+The harness is removed (fourteen modules, eight tools, two scripts that called a `src`
+package that never existed, `requirements.txt` and the devcontainer that pulled torch,
+`configs/models.yaml`, the hand-written question set in `evals/`, `docs/writeup.md`, and a
+stale `results/report.html`), and `docs/decisions.md` and `docs/novelty-audit.md` left
+before anything else because they measured a private vault and read as notes to self.
+What survives is what the gate depends on: the four arms (BM25, dense, hybrid, rerank), the
+nine mechanisms in `rules.py`, and the counting-drift rule.
 
 ### Corpus and packaging
 `tools/make_wide.py` builds a large, easy, synthetic corpus from a stated model with a

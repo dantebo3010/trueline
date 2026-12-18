@@ -4,7 +4,7 @@ The question this answers: is the language the bottleneck, or the algorithm? Mea
 rather than argued, on one machine, with the corpus generator in this repo so anyone can
 repeat it.
 
-**Machine:** 1 vCPU, Intel Xeon Platinum 8375C at 2.90 GHz, 1 GB RAM, Python 3.10.12,
+**Machine:** 1 vCPU, Intel Xeon Platinum 8375C at 2.90 GHz, 2 GB RAM, Python 3.10.12,
 numpy 2.x present (it is an optional accelerator, not a dependency). A single small VM, so
 absolute numbers will be slower than a laptop and much slower than a runner with four
 cores. The ratios are the point.
@@ -53,8 +53,9 @@ an arithmetic term. Two changes, both in `trueline_gate/bm25.py`:
 | 50,000 documents | 103.3 ms/query | 1.70 ms/query | 61x |
 
 Correctness: on 60 lexical queries the two paths return the same top-5 ids in the same
-order with a largest score difference of 0.000000. `tests/test_regress.py` asserts that
-equality, so the accelerator cannot silently change a verdict.
+order with a largest score difference of 0.000000, and on 200 random queries over the
+110-document demo corpus the same holds with 0 mismatches. `tests/test_regress.py` asserts
+the equality on a four-document corpus, which is the version that runs on every push.
 
 The index build costs more with postings (0.9 s to 1.8 s at 50,000 documents, once per
 run) and buys back 20 seconds of query time. Without numpy the tool falls back to the pure
