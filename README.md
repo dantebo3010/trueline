@@ -41,7 +41,7 @@ $ make demo-gate
 
 That builds two corpora from scratch, gates the one the baseline was built from, then
 gates the one that moved: the first passes, the second exits 1 and names the causes. From
-a bare clone with Python 3.9 or newer and nothing else installed. If you would rather not
+a bare clone with Python 3.10 or newer and nothing else installed. If you would rather not
 use make, the same three commands are under [Run it by hand](#run-it-by-hand).
 
 ## What it actually does
