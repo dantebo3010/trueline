@@ -21,12 +21,13 @@ from datetime import datetime
 from pathlib import Path
 
 from . import dense, qgen, rules
-from .counting import answer as count_answer
+from .counting import answer as count_answer, mentions
 from .ingest import ingest
 from .retrieval import Corpus, search
+from .bm25 import K1 as BM25_K1, B as BM25_B
 
 STATE = Path(".trueline")
-FAST_ARMS = (("C", "bm25"), ("A", "full context"))
+FAST_ARMS = (("C", "bm25"),)
 SLOW_ARMS = (("B", "dense"), ("D", "hybrid rrf"), ("E", "rerank"))
 K = 5
 TOLERANCE = 0.05
@@ -144,11 +145,8 @@ def score(corpus: Corpus, questions: list[dict], arm: str, k: int = K, index=Non
 
 
 def arms_available() -> list[tuple[str, str]]:
-    try:
-        import sentence_transformers  # noqa: F401
-        return list(FAST_ARMS) + list(SLOW_ARMS)
-    except Exception:
-        return list(FAST_ARMS)
+    """The dense arms run when the embedding backend this package ships is importable."""
+    return list(FAST_ARMS) + list(SLOW_ARMS) if dense.available() else list(FAST_ARMS)
 
 
 # ------------------------------------------------------------------ questions
@@ -241,7 +239,7 @@ def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
     state.mkdir(parents=True, exist_ok=True)
     snap = snapshot(folder, state)
     if not snap["docs"]:
-        raise SystemExit(f"no readable .md or .txt notes under {snap['folder']}")
+        raise SystemExit(f"no readable documents under {snap['folder']}: this reads Markdown, text, HTML, docx, PDF, source code and transcripts")
     if not limit:
         limit = default_questions(len(snap["docs"]))
     questions = qgen.generate(snap["docs"], limit=limit, seed=snap["digest"])
@@ -263,7 +261,7 @@ def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
         "created": datetime.now().isoformat(timespec="seconds"),
         "folder": snap["folder"], "digest": snap["digest"], "docs": len(snap["docs"]),
         "questions": len(questions), "dev": dev, "sealed": sealed, "split_digest": split_digest,
-        "k": K, "arms": {arm: {"recall@k": s["recall@k"], "passed": s["passed"], "n": s["n"]}
+        "k": K, "bm25": {"k1": BM25_K1, "b": BM25_B}, "arms": {arm: {"recall@k": s["recall@k"], "passed": s["passed"], "n": s["n"]}
                          for arm, s in scored.items()},
         "per_question": scored["C"]["per"], "doc_ids": [d["id"] for d in snap["docs"]],
         "embedder": embedder,
@@ -379,6 +377,13 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
         questions, baseline = load_from_ref(baseline_ref, state)
     else:
         questions, baseline = load_questions(state), load_baseline(state)
+
+    # 8. a run at a different k than the baseline is not a comparison
+    baseline_k = baseline.get("k")
+    if baseline_k and int(baseline_k) != int(k):
+        raise SystemExit(f"this baseline was scored at k={baseline_k}, so a run at k={k} is not a "
+                         f"comparison. Drop --k, or re-init with --k {k}.")
+
     snap = snapshot(folder, state)
     corpus = Corpus(snap["dir"])
     dev_qs = _dev(questions, baseline)
@@ -511,7 +516,7 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     headroom = baseline["arms"].get("C", {}).get("recall@k", 0.0)
     return {"snap": snap, "baseline": baseline, "deltas": deltas, "regressed": regressed,
             "paired": paired, "alpha": alpha, "auto": auto, "latency": latency,
-            "latency_factor": latency_factor, "retriever_changed": retriever_changed,
+            "latency_factor": latency_factor, "retriever_changed": retriever_changed, "k": k,
             "retriever": retriever_name,
             "explained_drift": explained, "headroom": headroom, "sampled": bool(sample),
             "baseline_ref": baseline_ref, "same_corpus": same_corpus,
@@ -607,6 +612,4 @@ def diagnose(q: dict, baseline: dict, corpus: Corpus, snap: dict,
 
 def _counts(q: dict, doc: dict) -> bool:
     m = re.search(r"mention (.+?)\s*$", q["question"], re.I)
-    if not m:
-        return False
-    return m.group(1).strip().strip("?.").lower() in f"{doc['title']} {doc['text']}".lower()
+    return bool(m) and mentions(m.group(1), doc)

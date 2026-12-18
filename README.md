@@ -10,31 +10,31 @@ You change a chunker, re-import a folder, or add a week of meeting notes, and se
 **Trueline answers "did my last change make retrieval worse", not "how good is my retrieval".** It records a baseline of the questions your corpus can answer, re-runs the same questions on every change, and exits 1 with the cause and the fix when one stops working. No key, no model, no network.
 
 ```bash
-pip install trueline-gate        # the package is trueline-gate; the command is trueline
+git clone https://github.com/phanindrasai27/trueline && cd trueline
+pip install .                    # not on PyPI yet; the package will be trueline-gate
 ```
 
-Note the package name: **`trueline-gate`, not `trueline`**. There is an unrelated, dormant
-`trueline` package on PyPI (a spec-driven-development tool for Claude Code), and
-`pip install trueline` gets you that one. The command it puts on your PATH is also called
-`trueline`, which is exactly how people end up confused; see
+When it is published the package name will be **`trueline-gate`, not `trueline`**: there is
+an unrelated, dormant `trueline` on PyPI (a spec-driven-development tool for Claude Code),
+and `pip install trueline` gets you that one, along with a `trueline` command of its own.
+Until the first release, install from the repo as above; see
 [the troubleshooting note](#pip-install-trueline-installed-something-else).
 
 ## Why a percentage threshold is not enough
 
-4,000 notes, 205 questions, recall 0.57. Five notes get flooded with short notes repeating their words, the shape an index dump leaves behind. Seven questions stop working. Recall falls 4.0%.
+4,000 notes, 264 questions of which 205 are dev, 87 with an answer that currently comes back. Five notes get flooded with short notes repeating their words, the shape an index dump leaves behind. Six questions stop working. Recall falls 4.0%.
 
 A 5% threshold passes that change. It is under tolerance, and the average moved by less than the number someone picked. `python -m tools.show_gap` reproduces it, and prints both verdicts:
 
 ```console
-7 of 205 dev questions regressed, 2 causes:
-   5  tag list    8 added notes are shorter than half the gold note and carry 2 of the question's terms, ...
-   2  unclear     checked 8 added documents above the gold note: ...
+6 of 205 dev questions regressed, 1 causes:
+   6  tag list    8 added notes are shorter than half the gold note and carry 2 of the question's terms, ...
 
 aggregate guard (5% tolerance): drop +0.040 -> pass
-paired test (alpha 0.05):       p=0.008 -> FAIL
+paired test (alpha 0.05):       p=0.016 -> FAIL
 ```
 
-The paired test is McNemar's exact test on the questions that changed state: if the change were noise, each flip would be a coin, so seven flips one way and none the other is not noise. That is the whole idea. A threshold asks whether the average moved enough. This asks whether the change is distinguishable from chance on the same questions, and then names what broke.
+The paired test is McNemar's exact test on the questions that changed state: if the change were noise, each flip would be a coin, so six flips one way and none the other is not noise. That is the whole idea. A threshold asks whether the average moved enough. This asks whether the change is distinguishable from chance on the same questions, and then names what broke.
 
 The corpus generator behind that example is in the repo (`tools/make_wide.py`): synthetic, fixed seed, a stated model of what a corpus is. The numbers above are from a run.
 
@@ -64,7 +64,7 @@ whether that made retrieval worse. So the four verbs are MCP tools, and an agent
 before it opens a pull request.
 
 ```bash
-pip install 'trueline-gate[mcp]'
+pip install '.[mcp]'     # from the clone, for the MCP server
 trueline-mcp          # MCP over stdio, four tools, no model
 ```
 
@@ -93,10 +93,10 @@ Demo corpora, `python demo/make_demo.py`: 61 dated notes, then the same journal 
 | corpus | documents | recall@5 | gate | what it named |
 |---|---|---|---|---|
 | `demo/corpus-v1`, the baseline | 61 | 1.00 | exit 0 | nothing moved |
-| `demo/corpus-v2`, after the bad import | 110 | 1.00 → 0.75 | exit 1 | 3 of 23 dev questions regressed, 2 causes: near-duplicate dilution, term flood. The paired test on those 3 flips gives p=0.125, so the aggregate guard is what fails this one; the paired test is the guard that catches a change too small to move the average |
+| `demo/corpus-v2`, after the bad import | 110 | 1.00 → 0.90 | exit 1 | 1 of 20 dev questions regressed, cause near-duplicate dilution. The paired test on a single flip gives p=0.500, so the aggregate guard is what fails this one; that is what the second guard is for, and the wide corpus above is the case where the paired test is the one that fires |
 | `fixtures/quotes` → `fixtures/quotes-imported`, a second corpus shape | 24 → 72 | 1.00 → 0.86 | exit 1 | the tool names no mechanism for this one and says `unclear` instead of guessing |
 
-The same gate on a corpus of seven short notes of my own, where nothing moved: 12 questions (11 dev, 1 sealed), recall@5 1.00, exit 0. Adding two notes kept it at 1.00, so it did not cry wolf on ordinary growth.
+`fixtures/quotes`, a second shape: 24 short notes with no identifiers and no dates, 17 questions (11 dev, 6 sealed), recall@5 1.00, exit 0. The imported variant adds one tag note and one summary note per source note: recall falls to 0.86, exit 1, cause `unclear`, and the tool says so rather than guessing.
 
 Full-arm numbers, on a synthetic 174-note corpus with 24 ground-truth questions, CPU only: dense 0.32, BM25 0.41, hybrid RRF 0.46, hybrid plus cross-encoder rerank 0.19 recall@5. The reranker losing to plain BM25 is the finding the writeup in `docs/` is about, and it is reported as a negative result rather than tuned away.
 
@@ -105,7 +105,7 @@ Full-arm numbers, on a synthetic 174-note corpus with 24 ground-truth questions,
 Four steps, no key:
 
 ```bash
-pip install "trueline-gate[docs]"     # the [docs] extra adds pypdf, for PDF input only
+pip install ".[docs]"     # the [docs] extra adds pypdf, for PDF input only
 trueline --state .trueline init --folder ~/notes
 git add .trueline && git commit -m "retrieval baseline"
 trueline --state .trueline gate --folder ~/notes     # exits 1 when it regressed
@@ -127,11 +127,11 @@ Read this before you rely on it.
 - It scores **retrieval**, not answers. The questions are generated by rule, so a passing gate says the right notes still surface, not that a generated answer would be good.
 - The default gates **every arm the machine can run**, which is lexical plus dense and hybrid when an embedding backend is installed, and lexical alone with a printed note when it is not. On a machine without one, a regression that only hurts the dense path still passes.
 - **The dense arms cost time, not money.** Measured here: the demo corpus (61 notes) gates in 0.63s lexical and 2.06s with the dense arms on a cold cache, 0.97s warm. A 466-note vault gates in 0.60s lexical, 24.9s cold and 0.86s warm. Vectors are cached by content hash in `.trueline/embeddings.json`, so a gate that re-runs on an unchanged corpus embeds nothing; the first run on a new corpus pays the embedding cost once. The cache is a single JSON file, which is fine at a few thousand notes and is the thing to replace first at ten thousand.
-- The decision is a **paired per-question test**: questions that changed state are treated as coin flips under the null (McNemar's exact test, alpha 0.05), so the gate asks whether the change is distinguishable from noise on the same questions. A 5% aggregate drop is kept as a second guard. The question set scales with the corpus: 40 questions up to a hundred documents, then half the document count, capped at a thousand, so a 466-note vault gets 97 questions where it used to get 21. On the demo and fixture corpora the two guards agree, because they are small: three flips out of 23 is p=0.125 and the aggregate is what fires. On the wide synthetic corpus the paired test earns its place, and `python -m tools.show_gap` reproduces it: seven of 205 dev questions break, recall drops 4.0%, which is under the 5% tolerance, and the paired test fails the gate at p=0.008.
+- The decision is a **paired per-question test**: questions that changed state are treated as coin flips under the null (McNemar's exact test, alpha 0.05), so the gate asks whether the change is distinguishable from noise on the same questions. A 5% aggregate drop is kept as a second guard. The question set scales with the corpus: `regress.default_questions()` asks for half the document count, floored at 40 and capped at 1,000, and the per-family caps then decide what is actually generated, which is up to 30 questions below about 200 documents and more above it. The demo gets 25 questions, `examples/team-notes` 24, and a 466-note vault 97. On the demo and fixture corpora the aggregate guard is the one that fires: one flip is p=0.500. On the wide synthetic corpus the paired test earns its place, and `python -m tools.show_gap` reproduces it: six of 205 dev questions break, recall drops 4.0%, which is under the 5% tolerance, and the paired test fails the gate at p=0.016.
 - It says nothing about **latency, cost, or memory**.
 - Counting questions are answered by **arithmetic** over the corpus, so when the corpus grows the counts move. The gate distinguishes a count that moved because documents were added from one that moved for another reason, and only the second fails the build.
 - When it cannot name a mechanism it prints `unclear` rather than inventing one. The second corpus shape above is that case.
-- 28 questions on 61 notes is a smoke test, not a benchmark. It is sized to run on every push.
+- 25 questions on 61 notes is a smoke test, not a benchmark. It is sized to run on every push.
 - Sometimes the move is correct. Then you re-baseline on purpose with `init --force`, and the diff of the baseline is the record of what changed.
 - Where it sits next to existing tools, and what it will never catch, is in [docs/positioning.md](docs/positioning.md).
 
@@ -207,33 +207,38 @@ The default is advisory because timing on a shared runner is noisy, and a check 
 is worse than no check. The tolerance is set from a measured noise floor rather than a
 round number: twelve runs of the same corpus on this box gave a coefficient of variation
 of 2.3% on the 61-note demo corpus and 3.6% on the 4,000-note one, with a max/min spread
-of 1.07x and 1.14x; with four busy cores competing it was 1.11x. A factor of 3 is about
-twenty-five times that spread, which is where the recommendation comes from.
+of 1.07x and 1.14x; with four busy cores competing it was 1.11x. A factor of 3 is about 2.6x
+the worst observed spread, which is where the recommendation comes from.
 
 ## What a red gate looks like
 
-Real output, from the command `make demo-gate` runs:
+Real output, from the command `make demo-gate` runs. Nothing here is edited for length:
+the latency line and the `auto` line are part of it.
 
 ```console
 $ trueline --state .trueline-demo gate --folder demo/corpus-v2
 trueline gate  demo/corpus-v2
-  baseline 2026-12-18T12:06  61 docs  digest 61b4aec97a42
+  baseline 2026-12-18T15:41  61 docs  digest 61b4aec97a42
   now      110 docs  digest c21d92dc7c2e  (+50, -1)
 
-  arm C  bm25           recall@5 1.00 -> 0.75   -0.25   FAIL
+  arm C  bm25           recall@5 1.00 -> 0.90   -0.10   FAIL
+  latency  median 0.05 ms -> 0.06 ms  1.23x  (reported only)
 
-  4 counting answer(s) moved because the corpus grew, which is arithmetic, not a regression: 3 to 9 (6 added notes mention it), 4 to 24 (20 added notes mention it), 4 to 24 (20 added notes mention it)
+  paired  arm C  1 broke, 0 recovered of 1 questions that changed state  p=0.500 (alpha 0.05)  not distinguishable from noise
+  no dense baseline stored: run `trueline init --full` once on the model you trust, then gate --full compares against it
+  auto  lexical only: no embedding backend installed, so the dense arms are not gated. `pip install 'trueline-gate[dense]'` adds them, offline after the first download
+
+  3 counting answer(s) moved because the corpus grew, which is arithmetic, not a regression: 4 to 24 (20 added notes mention it), 9 to 15 (6 added notes mention it), 9 to 15 (6 added notes mention it)
   re-baseline deliberately if the new counts are the ones you want to hold
 
-  3 of 23 dev questions regressed, 2 causes:
+  1 of 20 dev questions regressed, 1 causes:
      1  near-duplicate dilution    6 documents added since the baseline sit above the gold note and share 58%, 58%, 58% of their words with it
-     2  term flood                 6 added notes contain 75%, 75%, 75% of the question's words and answer none of it; the gold note is now at rank 8
 
   first failure:
     q-lexical-009  What did I write about legal and wants?
     6 documents added since the baseline sit above the gold note and share 58%, 58%, 58% of their words with it
     fix: dedupe on ingest, keeping the newest copy of a near-identical note
-    basis: measured (docs/writeup.md, the thread-collapse negative result)
+    basis: measured (the thread-collapse negative result, recorded in the rule table)
 
   exit 1: retrieval regressed against the stored baseline. `trueline explain <id>` for one question.
 ```
@@ -281,7 +286,7 @@ Three workflows run on this repository.
 - `test`. Two jobs. A matrix runs the test suite and the demo gate on Python 3.10, 3.11, 3.12 and 3.13, which is what caught the supported floor being wrong. The harness builds a synthetic vault, ingests it, runs every arm the runner can, runs the agentic arms against a stub model, and renders the results page.
 - `release`. Builds the wheel and the sdist, runs `twine check`, installs the wheel into a clean virtualenv and runs the demo gate from it, then leaves the artifacts. Publishing to PyPI is a separate job behind a tag or a manual dispatch, and it needs a trusted publisher configured on PyPI first, which is why it has not run.
 
-What is proven by a check rather than by inspection: that the gate fails on a corpus that moved (three tests and two workflow steps assert it, and those assertions have failed here for real, which is how two of this repo's defects were found), that a pull request compares against the base branch rather than against itself (`tests/test_pr_baseline.py` builds a real repository and asserts both halves), and that the embedding path really is fastembed on the runner.
+What is proven by a check rather than by inspection: that the gate fails on a corpus that moved (three tests and three workflow steps assert it, and those assertions have failed here for real, which is how two of this repo's defects were found), that a pull request compares against the base branch rather than against itself (`tests/test_pr_baseline.py` builds a real repository and asserts both halves), and that the embedding path really is fastembed on the runner.
 
 Some commits in the history have red runs. They are the commits that were being diagnosed at the time and each is fixed in a later commit; the current heads are green.
 
@@ -318,7 +323,7 @@ reported as too big rather than indexed, because generated and minified files ad
 rather than evidence.
 
 ```bash
-pip install "trueline-gate[docs]"     # pypdf, for PDF only
+pip install ".[docs]"     # pypdf, for PDF only
 ```
 
 When it is missing, the PDFs are skipped with one line naming the install, not a traceback and not silence. Extraction quality is measured rather than assumed, against `pdftotext` as the reference:
@@ -357,7 +362,8 @@ lexical path with no embeddings:
 
 Getting there took three fixes and they are in `docs/benchmarks.md` with the profile
 behind them: a quadratic set rebuild in `gate` (a 50,000 document gate took minutes
-before), a pure-Python scoring loop replaced by an inverted index plus numpy (61x), and an
+before), a pure-Python scoring loop replaced by an inverted index plus numpy (41x at 4,000
+documents, 61x at 50,000), and an
 incremental manifest so an unchanged folder reuses the last parse.
 
 What this machine cannot do: 200,000 documents. 796 MB of notes is killed during ingest on
@@ -399,7 +405,7 @@ It does not run the dense, hybrid or rerank arms: they need a local embedding mo
 - uses: actions/checkout@v4
 - uses: actions/setup-python@v5
   with: { python-version: "3.11" }
-- uses: your-org/trueline@v1
+- uses: phanindrasai27/trueline@v1
   with:
     folder: notes          # what to index
     state: .trueline       # where the baseline lives, committed
@@ -407,7 +413,7 @@ It does not run the dense, hybrid or rerank arms: they need a local embedding mo
     fail-on-regression: "true"
 ```
 
-The baseline is a file, and committing it is what makes the comparison mean anything: `gate` compares the corpus as it is now against the corpus the baseline was built from. The action's body is `scripts/action-gate.sh`, which the repo's tests run directly, so the thing in CI is the thing that was tested.
+The baseline is a file, and committing it is what makes the comparison mean anything: `gate` compares the corpus as it is now against the corpus the baseline was built from. The action's body is `scripts/action-gate.sh`, which the workflows run, so the thing in CI is the thing that was tested.
 
 `verdict` is `pass` or `fail`, and it is written even when the step fails, which GitHub needs if you want to comment on a pull request instead of only blocking it. Set `fail-on-regression: "false"` to read the verdict and decide yourself.
 
@@ -420,7 +426,7 @@ An embedding-model swap is caught by fingerprint even then: `init` records the c
 For that, `--full` adds the dense and hybrid arms, which needs a model:
 
 ```bash
-pip install "trueline-gate[dense]"     # fastembed: onnxruntime, no torch, ~130 MB model
+pip install ".[dense]"     # fastembed: onnxruntime, no torch, ~130 MB model
 trueline init --folder notes --full    # once, on the model you trust
 trueline gate --folder notes --full    # in the second job
 ```

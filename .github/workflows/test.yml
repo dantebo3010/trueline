@@ -2,6 +2,13 @@ name: test
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # The fast path on every supported interpreter: no model, no download, seconds.
   matrix:
@@ -27,29 +34,3 @@ jobs:
           if trueline --state .trueline-demo gate --folder demo/corpus-v2; then
             echo "the gate passed a corpus that regressed"; exit 1
           fi
-
-  # The retrieval stack, on one interpreter, because it downloads torch.
-  harness:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Retrieval stack
-        run: pip install -r requirements.txt
-      - name: Synthetic vault, corpus, census
-        run: |
-          python -m tools.make_vault_s --notes 200 --out tests/vault-s
-          python -m trueline_gate.ingest --vault tests/vault-s --out corpus
-          python -m trueline_gate.census --corpus corpus --json results/census.json
-      - name: Every arm the runner can run
-        run: python -m trueline_gate.matrix --corpus corpus --questions tests/vault-s-questions.yaml
-      - name: Agentic arms against the stub model
-        run: |
-          python -m tools.stub_llm --port 8099 &
-          sleep 1
-          TRUELINE_LLM_URL=http://127.0.0.1:8099/v1 python -m trueline_gate.agentic --corpus corpus \
-            --questions tests/vault-s-questions.yaml --arm G --policy llm --limit 3
-      - name: Results page renders
-        run: python -m trueline_gate.report --sample

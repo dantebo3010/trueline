@@ -26,3 +26,12 @@ class GoldFirst:
 
 def make_empty():
     return FakeRetriever([])
+
+
+def make_order():
+    """A stable, deterministic retriever: the first k documents, in corpus order.
+
+    Used for both init and gate, so the instrument is the same on both sides and the gate
+    must pass. That is the passing half the test's name promises.
+    """
+    return FakeRetriever([f"doc-{i:03d}" for i in range(50)])

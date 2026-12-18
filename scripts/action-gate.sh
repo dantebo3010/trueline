@@ -50,7 +50,12 @@ fi
 trueline "${args[@]}"
 code=$?
 
-if [ "$code" -eq 0 ]; then verdict=pass; else verdict=fail; fi
+# 0 passed, 1 regressed, anything else is the tool failing to run: an error, not a verdict.
+case "$code" in
+  0) verdict=pass ;;
+  1) verdict=fail ;;
+  *) verdict=error ;;
+esac
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   {
     echo "verdict=$verdict"
@@ -59,6 +64,10 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
   } >> "$GITHUB_OUTPUT"
 fi
 echo "verdict=$verdict exit-code=$code"
+if [ "$verdict" = "error" ]; then
+  echo "::error::trueline could not run (exit $code). This is not a retrieval regression." >&2
+  exit "$code"
+fi
 
 if [ "$fail_on_regression" = "true" ] && [ "$code" -ne 0 ]; then
   exit "$code"

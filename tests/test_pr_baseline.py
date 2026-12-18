@@ -19,10 +19,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# The question generator breaks equal-frequency ties on set order, which follows
-# PYTHONHASHSEED, so the same corpus can yield a different question set in another
-# process. Pin it for every child process here so this suite is reproducible; the
-# tie-break itself is a known flaw, reported rather than changed under a passing build.
+# The generator is deterministic (ties break on (df, term)); the pin is a belt-and-braces guard.
 os.environ.setdefault("PYTHONHASHSEED", "0")
 
 ROOT = Path(__file__).resolve().parent.parent

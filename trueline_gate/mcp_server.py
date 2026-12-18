@@ -1,9 +1,11 @@
 """An MCP server over the same four verbs, so a coding agent can gate its own change.
 
-This is a thin layer, on purpose: every tool here calls `trueline_gate.cli.main` in the
-same process, so there is exactly one code path and the MCP answer is byte-identical to
-the CLI answer. Nothing here adds a model, a network call, or a second implementation of
-the gate.
+This is a thin layer, on purpose: every tool here runs `python -m trueline_gate.cli` as a
+subprocess, so there is exactly one code path and the MCP answer is the CLI answer. A
+subprocess rather than an in-process call because the server writes its JSON-RPC to stdout
+and the CLI prints to stdout too; redirecting streams inside the server would put the
+protocol frames in the same buffer as the answer. Nothing here adds a model, a network
+call, or a second implementation of the gate.
 
 Run it with:
 
@@ -25,7 +27,6 @@ except ImportError:  # pragma: no cover - mcp 1.x
     from mcp.server.fastmcp import FastMCP as _Server  # type: ignore
 
 from . import __version__
-from .cli import main as cli_main
 
 server = _Server(
     name="trueline",

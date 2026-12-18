@@ -2,6 +2,13 @@ name: retrieval-gate
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: retrieval-gate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # The fast gate: pure Python, no model, no download. Runs on every push.
   demo:
@@ -85,4 +92,7 @@ jobs:
           python demo/make_demo.py
           trueline --state .trueline-demo init --folder demo/corpus-v1 --full
           trueline --state .trueline-demo gate --folder demo/corpus-v1 --full
-          trueline --state .trueline-demo gate --folder demo/corpus-v2 --full || true
+          if trueline --state .trueline-demo gate --folder demo/corpus-v2 --full; then
+            echo "the dense gate passed a corpus that regressed"; exit 1
+          fi
+          echo "the dense gate caught the regression, as it should"

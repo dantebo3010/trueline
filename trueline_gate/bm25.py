@@ -1,8 +1,8 @@
 """BM25, written out rather than imported.
 
-Why hand-rolled: it is forty lines, it makes the lexical arm inspectable, and it
-keeps the zero-dependency promise. k1 and b are the standard defaults and are
-reported in the results file so a reader can see what was run.
+Why hand-rolled: it is under a hundred lines, it makes the lexical arm inspectable,
+and it keeps the zero-dependency promise. k1 and b are the standard defaults, and they are
+written into baseline.json so a reader can see what a stored baseline was scored with.
 """
 from __future__ import annotations
 
@@ -15,6 +15,9 @@ try:  # optional: numpy is not a dependency of the fast path, it is an accelerat
 except Exception:  # pragma: no cover - the pure path below is the promise
     _np = None
 
+K1 = 1.5
+B = 0.75
+
 TOKEN = re.compile(r"[a-z0-9][a-z0-9'+#._-]*")
 
 
@@ -23,7 +26,7 @@ def tokenize(text: str) -> list[str]:
 
 
 class BM25:
-    def __init__(self, docs: dict[str, str], k1: float = 1.5, b: float = 0.75):
+    def __init__(self, docs: dict[str, str], k1: float = K1, b: float = B):
         self.k1, self.b = k1, b
         self.ids = list(docs)
         self.tokens = {i: tokenize(t) for i, t in docs.items()}

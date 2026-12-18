@@ -152,6 +152,10 @@ def collapse_threads(corpus: Corpus, ranked: list[tuple[str, float]],
     return sorted(kept, key=lambda x: -x[1])
 
 
+_DENSE: dict = {}
+_RERANK = None
+
+
 def age_days(doc_date: str | None, as_of: str | None) -> float:
     if not doc_date or not as_of:
         return 0.0
@@ -161,49 +165,62 @@ def age_days(doc_date: str | None, as_of: str | None) -> float:
         return 0.0
 
 
+def _dense_index(corpus):
+    """The one dense index, built once per corpus, from the backend this package ships."""
+    key = id(corpus)
+    cached = _DENSE.get(key)
+    if cached is None:
+        from .dense import DenseIndex, available
+        if not available():
+            raise LookupError("no embedding backend: pip install .[dense]")
+        cached = DenseIndex(corpus)
+        _DENSE[key] = cached
+    return cached
+
+
+def _reranker():
+    """A local cross-encoder, if the dense extra brought one."""
+    if _RERANK is False:
+        raise LookupError("no cross-encoder: the rerank arm needs one")
+    if _RERANK is None:
+        try:
+            from fastembed.rerank.cross_encoder import TextCrossEncoder
+            _RERANK = TextCrossEncoder("Xenova/ms-marco-MiniLM-L-6-v2")
+        except Exception:
+            _RERANK = False
+            raise LookupError("no cross-encoder: the rerank arm needs one")
+    return _RERANK
+
+
 def search(corpus: Corpus, arm: str, query: str, k: int = 10, as_of: str | None = None,
            half_life_days: float = 180.0, recency: float = 0.0) -> list[tuple[str, float]]:
-    """arm "E" is hybrid + rerank. arm "E+" adds recency weighting.
+    """The four arms, each with exactly one implementation.
 
-    recency is a separate arm on purpose: time decay helps a question about what
-    someone thinks now, and hurts a question about what they wrote two years ago.
-    Reporting them together hides that.
+    C is BM25, B is the dense index, D is reciprocal-rank fusion of the two, and E reranks
+    D's candidates with a cross-encoder. B, D and E all use the same local, keyless
+    backend as `init` and `gate`, so an arm letter means the same thing in every verb.
+    `E+` adds recency weighting on top of E.
     """
-    if arm == "A":
-        # No ranking: the whole corpus is the context. Reported as "all docs, truncated to k"
-        # so recall is directly comparable; the answer side sees the full text.
-        return [(d.id, 1.0) for d in corpus.docs[:k]]
-
     if arm == "C":
         return corpus.bm25.search(query, k)
 
     if arm == "B":
-        import numpy as np
-        qv = corpus.embedder.encode([query], normalize_embeddings=True)[0]
-        sims = corpus.vectors() @ np.asarray(qv, dtype="float32")
-        order = sims.argsort()[::-1][:k]
-        return [(corpus.docs[i].id, float(sims[i])) for i in order]
+        return _dense_index(corpus).search(query, k)
 
     if arm == "D":
         lexical = [i for i, _ in corpus.bm25.search(query, 50)]
-        import numpy as np
-        qv = corpus.embedder.encode([query], normalize_embeddings=True)[0]
-        sims = corpus.vectors() @ np.asarray(qv, dtype="float32")
-        dense = [corpus.docs[i].id for i in sims.argsort()[::-1][:50]]
+        dense = [i for i, _ in _dense_index(corpus).search(query, 50)]
         return rrf([lexical, dense])[:k]
 
     if arm in {"E", "E+"}:
         base = [i for i, _ in search(corpus, "D", query, 50)]
-        pairs = [(query, f"{corpus.by_id[i].title}\n{corpus.by_id[i].text}") for i in base]
-        if not pairs:
+        if not base:
             return []
-        ce = corpus.reranker.predict(pairs)
+        pairs = [f"{query} [SEP] {corpus.by_id[i].title}\n{corpus.by_id[i].text}" for i in base]
+        raw_scores = list(_reranker().rerank(query, pairs))
         scored = []
-        for doc_id, raw in zip(base, ce):
-            # Cross-encoder outputs are logits, so they run negative and a "score > 0"
-            # filter would silently drop most of the list. Squash to [0, 1] first, then
-            # apply the recency weight as a multiplier that can never reach zero.
-            s = 1.0 / (1.0 + math.exp(-float(raw)))
+        for doc_id, raw in zip(base, raw_scores):
+            s = 1.0 / (1.0 + math.exp(-float(raw)))     # logits run negative
             weight = 1.0
             if arm == "E+":
                 decay = math.exp(-math.log(2) * age_days(corpus.by_id[doc_id].date, as_of) / half_life_days)
@@ -214,10 +231,4 @@ def search(corpus: Corpus, arm: str, query: str, k: int = 10, as_of: str | None 
             ranked = collapse_threads(corpus, ranked, threshold=0.5)
         return ranked[:k]
 
-    if arm in {"F", "G"}:
-        raise NotImplementedError(
-            f"arm {arm} needs an answer model; run it with `python -m trueline_gate.agentic --arm {arm}` "
-            "once the local model is installed (see docs/decisions.md)"
-        )
-
-    raise ValueError(f"unknown arm {arm!r}; expected one of A B C D E F G")
+    raise ValueError(f"unknown arm {arm!r}; expected one of C B D E E+")

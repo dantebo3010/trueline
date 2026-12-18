@@ -14,7 +14,13 @@ import os
 import sys
 from pathlib import Path
 
-from . import regress, retrievers
+from . import __version__, regress, retrievers
+
+# Exit codes are a contract the action and any wrapper depends on:
+#   0  passed
+#   1  retrieval regressed against the baseline
+#   2  usage or configuration error (bad arguments, no baseline, unreadable folder)
+PASS, REGRESSED, MISUSE = 0, 1, 2
 
 
 def _pct(v: float | None) -> str:
@@ -74,7 +80,8 @@ def cmd_gate(a) -> int:
     if getattr(a, "report", None):
         from . import report
         written = report.write(g, a.report, folder=str(g["snap"]["folder"]))
-        print(f"  report  {written}")
+        # stdout is JSON when --json is set, so the confirmation goes to stderr
+        print(f"  report  {written}", file=sys.stderr if a.json else sys.stdout)
 
     if a.json:
         print(json.dumps({"failed": g["failed"], "deltas": g["deltas"],
@@ -135,7 +142,7 @@ def cmd_gate(a) -> int:
             print(f"  auto  gating {', '.join(a for a, _ in g['arms'])}: a local embedding backend is installed")
         else:
             print("  auto  lexical only: no embedding backend installed, so the dense arms are not gated. "
-                  "`pip install 'trueline-gate[dense]'` adds them, offline after the first download")
+                  "the `dense` extra (`pip install .[dense]`) adds them, offline after the first download")
     if g["embedder"]["changed"]:
         print(f"  embedding model {g['embedder']['was']} -> {g['embedder']['now']}")
     print()
@@ -220,7 +227,7 @@ def cmd_answers(a) -> int:
         print(f"  {len(rows)} dev questions, arm C, k={a.k}")
         print(f"  answered rather than refused:   {len(rows) - refused}/{len(rows)}")
         print(f"  cited the note the answer came from: {cited_gold}/{len(rows)}  ({cited_gold / total:.2f})")
-        print(f"  answer text present trueline:   {answer_in_text}/{len(rows)}  ({answer_in_text / total:.2f})")
+        print(f"  answer text present verbatim:   {answer_in_text}/{len(rows)}  ({answer_in_text / total:.2f})")
         if judged:
             yes = sum(1 for v in judged if v.startswith("yes"))
             part = sum(1 for v in judged if v.startswith("partial"))
@@ -266,25 +273,9 @@ def cmd_explain(a) -> int:
     return 0
 
 
-def _pin_hash_seed() -> None:
-    """Make the question set the same in every process.
-
-    PYTHONHASHSEED is read once, when the interpreter starts, and the question
-    generator breaks equal-frequency ties on set order, so the same corpus can
-    produce a different question set, and a different verdict, in another process
-    or on another machine. Pinning it here and re-executing once is the only place
-    it can be set in time, and it costs one process spawn.
-    """
-    if os.environ.get("PYTHONHASHSEED") == "0":
-        return
-    os.environ["PYTHONHASHSEED"] = "0"
-    if sys.argv and sys.argv[0].endswith("cli.py"):
-        os.execv(sys.executable, [sys.executable, "-m", "trueline_gate.cli", *sys.argv[1:]])
-    os.execv(sys.executable, [sys.executable, *sys.argv])
 
 
 def main(argv: list[str] | None = None) -> int:
-    _pin_hash_seed()
     ap = argparse.ArgumentParser(prog="trueline", description="a regression test for retrieval")
     ap.add_argument("--state", default=str(regress.STATE), help="where the baseline lives (default .trueline)")
     sub = ap.add_subparsers(dest="verb", required=True)
@@ -353,8 +344,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--folder", required=True)
     p.set_defaults(fn=cmd_explain)
 
+    ap.add_argument("--version", action="version", version=f"trueline {__version__}")
     a = ap.parse_args(argv)
-    return a.fn(a)
+    try:
+        return a.fn(a)
+    except SystemExit as exc:            # a configuration error, not a verdict
+        if isinstance(exc.code, int):
+            return exc.code
+        if exc.code:
+            print(exc.code, file=sys.stderr)
+        return MISUSE
 
 
 if __name__ == "__main__":

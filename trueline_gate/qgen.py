@@ -200,9 +200,14 @@ def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
                     if df.get(t, 0) <= 3 and len(t) >= 5:
                         by_term[t].append((d.get("date") or "", d["id"], value))
     rec = 0
+    corpus_text = " ".join(f"{d.get('title', '')} {d['text']}" for d in docs).lower()
     for term in sorted(by_term, key=lambda t: hashlib.sha1((seed + t).encode()).hexdigest()):
         if rec >= cap["recency"]:
             break
+        # 64. only a word the corpus itself uses as a noun becomes a subject, or the
+        # question reads "What is the current filed?" instead of "What is the timeout?"
+        if not _nounish(term, corpus_text):
+            continue
         rows = sorted(set(by_term[term]))
         if len({v for _, _, v in rows}) < 2 or len({i for _, i, _ in rows}) < 2:
             continue

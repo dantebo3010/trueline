@@ -1,16 +1,16 @@
 """The gate has one job: pass on the corpus it was built from, fail on the one that moved."""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
 import unittest
 from pathlib import Path
 
-# The question generator breaks equal-frequency ties on set order, which follows
-# PYTHONHASHSEED, so the same corpus can yield a different question set in another
-# process. Pin it for every child process here so this suite is reproducible; the
-# tie-break itself is a known flaw, reported rather than changed under a passing build.
+# The question generator is deterministic: equal-frequency ties break on (df, term), not
+# on set order, so the same corpus yields the same question set in any process. This pin
+# stays as a belt-and-braces guard for anything else that might read a hash order.
 os.environ.setdefault("PYTHONHASHSEED", "0")
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,6 +61,35 @@ class SecondShapeTest(unittest.TestCase):
         self.assertEqual(self.gate("quotes-imported"), 1)
 
 
+class ExpectedFixtureTest(unittest.TestCase):
+    """fixtures/expected.json is a claim, and this is the check that keeps it one."""
+
+    def test_the_recorded_numbers_are_the_numbers_the_tool_produces(self) -> None:
+        expected = json.loads((ROOT / "fixtures" / "expected.json").read_text())["expected"]
+        state = ROOT / "tests" / ".trueline-expected"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
+                        "--folder", str(ROOT / "fixtures" / "quotes"), "--force"],
+                       check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+        questions = [json.loads(l) for l in
+                     (state / "questions.jsonl").read_text().splitlines() if l.strip()]
+        self.assertEqual(len(questions), expected["init"]["questions"])
+
+        same = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
+                               "--folder", str(ROOT / "fixtures" / "quotes"), "--fast"],
+                              cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(same.returncode, expected["gate_same_corpus"]["exit"], same.stdout)
+
+        moved = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
+                                "--folder", str(ROOT / "fixtures" / "quotes-imported"),
+                                "--fast", "--json"],
+                               cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(moved.returncode, expected["gate_moved_corpus"]["exit"], moved.stdout)
+        body = json.loads(moved.stdout)
+        self.assertAlmostEqual(body["deltas"]["C"]["after"],
+                               expected["gate_moved_corpus"]["recall_after"], places=2)
+        self.assertEqual(sorted(body["causes"]), sorted(expected["gate_moved_corpus"]["causes"]))
+
+
 class ReportTest(unittest.TestCase):
     """The report is built from the same gate result the terminal prints."""
 
@@ -100,12 +129,20 @@ class McpServerTest(unittest.TestCase):
             import mcp  # noqa: F401
         except ImportError:
             self.skipTest("mcp is an optional extra")
-        from trueline_gate import mcp_server
-        names = set()
-        for name in ("trueline_init", "trueline_gate", "trueline_explain", "trueline_run"):
-            self.assertTrue(hasattr(mcp_server, name), name)
-            names.add(name)
-        self.assertEqual(len(names), 4)
+        import asyncio
+        from mcp import ClientSession, StdioServerParameters
+        from mcp.client.stdio import stdio_client
+
+        async def names() -> set[str]:
+            params = StdioServerParameters(command=str(Path(sys.executable)),
+                                           args=["-m", "trueline_gate.mcp_server"])
+            async with stdio_client(params) as (read, write):
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    return {t.name for t in (await session.list_tools()).tools}
+
+        self.assertEqual(asyncio.run(names()),
+                         {"trueline_init", "trueline_gate", "trueline_explain", "trueline_run"})
 
     def test_the_tool_output_is_the_cli_output(self) -> None:
         try:
@@ -153,7 +190,7 @@ class AnswersVerbTest(unittest.TestCase):
         r = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "answers",
                             "--folder", str(DEMO / "corpus-v1"), "--limit", "2", "--judge"],
                            cwd=ROOT, capture_output=True, text=True, env=env)
-        self.assertEqual(r.returncode, 1)
+        self.assertEqual(r.returncode, 2, "a configuration error is not a verdict")
         self.assertIn("TRUELINE_LLM_URL", r.stdout + r.stderr)
 
 
@@ -165,6 +202,18 @@ class ExternalRetrieverTest(unittest.TestCase):
         subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
                         "--folder", str(DEMO / "corpus-v1"), "--force"],
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+        # the passing half: the same retriever on both sides of the comparison must pass,
+        # because nothing about the instrument changed
+        passing_state = ROOT / "tests" / ".trueline-retriever-pass"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(passing_state), "init",
+                        "--folder", str(DEMO / "corpus-v1"), "--force",
+                        "--retriever", "tests.fake_retriever:make_order"],
+                       check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+        passing = subprocess.run([str(ROOT / "trueline"), "--state", str(passing_state), "gate",
+                                  "--folder", str(DEMO / "corpus-v1"), "--fast",
+                                  "--retriever", "tests.fake_retriever:make_order"],
+                                 cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(passing.returncode, 0, passing.stdout + passing.stderr)
         # the same corpus through a retriever that returns nothing: the gate must notice
         r = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
                             "--folder", str(DEMO / "corpus-v1"), "--fast",
@@ -220,8 +269,6 @@ class BM25PathsTest(unittest.TestCase):
     def test_the_two_scorers_return_the_same_top_k(self) -> None:
         sys.path.insert(0, str(ROOT))
         from trueline_gate import bm25
-        from trueline_gate.ingest import ingest
-        import tempfile
 
         docs = {
             "a": "The ingest timeout is 30 seconds and the queue alert fires at 500 messages.",
@@ -229,7 +276,6 @@ class BM25PathsTest(unittest.TestCase):
             "c": "The ingest timeout is 45 seconds now; the queue alert is unchanged.",
             "d": "Nothing here mentions either of those words at all.",
         }
-        tmp = Path(tempfile.mkdtemp(prefix="trueline-bm25-"))
         index = bm25.BM25(docs)
         queries = ["what is the ingest timeout", "queue alert messages", "tuning two weeks"]
         fast = [index.search(q, k=3) for q in queries]

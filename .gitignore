@@ -16,10 +16,13 @@ corpus-*/
 tests/vault-b/
 tests/shapes/
 
-# baselines written by the tool and the tests
+# baselines written by the tool and the tests. If you want to commit one, the README
+# says how: this repo ignores them because its own baselines live in fixtures/.
 .trueline/
 .trueline-*/
 demo/.trueline/
+fixtures/baseline/manifest.json
+fixtures/baseline/corpus/
 fixtures/.trueline*/
 tests/.trueline*/
 fixtures/baseline/corpus/

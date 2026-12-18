@@ -8,14 +8,14 @@ version = "0.2.0"
 description = "A keyless regression test for retrieval: gate a corpus change in CI, name the cause, prescribe the fix."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Phanindra Sai Bollarapu" }]
 keywords = ["rag", "retrieval", "evaluation", "regression", "ci", "bm25", "llm-evaluation"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
   "Intended Audience :: Science/Research",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
@@ -53,4 +53,4 @@ Changelog = "https://github.com/phanindrasai27/trueline/blob/main/CHANGELOG.md"
 packages = ["trueline_gate"]
 
 [tool.setuptools.package-data]
-trueline_gate = ["report_template.html"]
+trueline_gate = ["py.typed"]

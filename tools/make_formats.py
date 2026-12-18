@@ -7,6 +7,7 @@ from it can be measured and quoted in the README rather than described.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -175,9 +176,16 @@ def build() -> None:
         tmp.write_text(html)
         out = pdf_dir / f"{name}.pdf"
         subprocess.run(["google-chrome", "--headless", "--disable-gpu", "--no-sandbox",
-                        "--no-pdf-header-footer", f"--print-to-pdf={out}", tmp.as_uri()],
+                        "--no-pdf-header-footer", "--deterministic-mode",
+                        f"--print-to-pdf={out}", tmp.as_uri()],
                        capture_output=True)
         tmp.unlink(missing_ok=True)
+    # chrome stamps its own creation date into the PDF; strip it so a regenerate is a no-op
+    for pdf in pdf_dir.glob("*.pdf"):
+        raw = pdf.read_bytes()
+        raw = re.sub(rb"/(?:CreationDate|ModDate)\s*\([^)]*\)", b"", raw)
+        raw = re.sub(rb"/ID\s*\[[^]]*\]", b"", raw)
+        pdf.write_bytes(raw)
     print("fixtures written:", sum(1 for _ in FIX.rglob("*") if _.is_file()), "files under fixtures/")
 
 

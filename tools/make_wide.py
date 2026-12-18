@@ -57,7 +57,11 @@ def build(out: Path, notes: int, seed: int = 7) -> int:
                 f"Reference {token} identifies this note. "
                 f"We moved it to {value} after the {name} review, and nothing else changed. "
             )
+            # 29. two subjects can draw the same words, so make the path unique rather than
+            # silently overwriting a note: the corpus must hold exactly the number asked for
             path = out / f"{day.isoformat()} - {name} {field}.md"
+            if path.exists():
+                path = out / f"{day.isoformat()} - {name} {field} {s + 1}.md"
             path.write_text(f"---\nsynthetic: true\nsubject: {name}\n---\n\n{body}")
             written += 1
             if written >= notes:

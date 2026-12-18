@@ -1,5 +1,0 @@
-# Retrieval stack. Everything runs on CPU; nothing here phones home.
-numpy>=1.26
-sentence-transformers>=3.0
-# exact token counts when available; the census falls back to an estimate without it
-tiktoken>=0.7
