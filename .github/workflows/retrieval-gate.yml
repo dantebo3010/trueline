@@ -20,7 +20,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install the package
-        run: pip install .
+        run: pip install ".[docs]"
       - name: The test suite, including the pull-request baseline fix
         run: python -m unittest discover -s tests -p "test_*.py"
       - name: The gate passes on the corpus it was built from

@@ -92,7 +92,14 @@ class FixtureCountsTest(unittest.TestCase):
     }
 
     def test_each_fixture_derives_the_recorded_number_of_questions(self) -> None:
+        try:
+            import pypdf  # noqa: F401
+            has_pdf = True
+        except ImportError:
+            has_pdf = False
         for name, want in self.EXPECTED.items():
+            if name == "pdf" and not has_pdf:
+                continue          # the docs extra is optional; the count is checked when it is there
             with self.subTest(fixture=name):
                 state = ROOT / "tests" / f".trueline-count-{name}"
                 subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
