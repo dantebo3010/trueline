@@ -4,28 +4,48 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "verbatim-gate"
-version = "0.1.0"
+version = "0.2.0"
 description = "A keyless regression test for retrieval: gate a corpus change in CI, name the cause, prescribe the fix."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "Phanindra Sai Bollarapu" }]
-keywords = ["rag", "retrieval", "evaluation", "regression", "ci"]
+keywords = ["rag", "retrieval", "evaluation", "regression", "ci", "bm25", "llm-evaluation"]
 classifiers = [
-  "Programming Language :: Python :: 3",
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
   "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Text Processing :: Indexing",
+  "Typing :: Typed",
 ]
 dependencies = []
 
 [project.optional-dependencies]
+# the dense arms: a local, keyless ONNX embedding backend, no torch
 dense = ["fastembed>=0.4"]
+# PDF input only; HTML and docx are parsed with the standard library
+docs = ["pypdf>=4.0"]
+# the benchmark numbers in docs/benchmarks.md were produced with numpy present
+fast = ["numpy>=1.26"]
+dev = ["numpy>=1.26", "fastembed>=0.4", "pypdf>=4.0"]
 
 [project.scripts]
 verbatim = "verbatim_gate.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/"
+Homepage = "https://github.com/phanindrasai27/verbatim"
+Repository = "https://github.com/phanindrasai27/verbatim"
+Issues = "https://github.com/phanindrasai27/verbatim/issues"
+Changelog = "https://github.com/phanindrasai27/verbatim/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 packages = ["verbatim_gate"]
