@@ -180,9 +180,10 @@ def default_questions(docs: int) -> int:
     Forty is enough for a notebook and useless where a small regression flips a handful of
     questions: at 23 dev questions one flip is 4% and two are 9%, so a percentage threshold
     does all the work and a paired test has no power. Above a hundred documents the set
-    grows with the corpus, up to a ceiling that keeps a gate under a minute.
+    grows with the corpus, up to a thousand questions, which is where a per-question
+    test has enough to be significant on without the gate taking minutes.
     """
-    return max(40, min(400, docs // 2))
+    return max(40, min(1000, docs // 2))
 
 
 def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
