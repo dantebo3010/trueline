@@ -51,8 +51,11 @@ takes that one apart. The ids are derived from your corpus, so the id to paste i
 the gate printed rather than one from this page.
 
 ```bash
-git clone https://github.com/phanindrasai27/trueline && cd trueline
-pip install .                    # not on PyPI yet; the package will be trueline-gate
+# the released wheel, straight from the GitHub Release (no account, no token)
+pip install https://github.com/phanindrasai27/trueline/releases/download/v1/trueline_gate-0.2.0-py3-none-any.whl
+
+# or from source, at the same tag
+git clone --branch v1 https://github.com/phanindrasai27/trueline && cd trueline && pip install .
 ```
 
 When it is published the package name will be **`trueline-gate`, not `trueline`**: there is
@@ -472,11 +475,12 @@ what this one does that they do not. It also says plainly what this will never c
 
 That is the other project. `trueline` on PyPI is a dormant spec-driven-development tool for
 Claude Code, published since July 2026, and it also ships a `trueline` command. This package
-is **`trueline-gate`**:
+is **`trueline-gate`**, and it is not on PyPI yet, so it is installed from the release wheel
+above rather than by name:
 
 ```bash
 pip uninstall trueline
-pip install trueline-gate
+pip install https://github.com/phanindrasai27/trueline/releases/download/v1/trueline_gate-0.2.0-py3-none-any.whl
 trueline --version
 ```
 

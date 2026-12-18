@@ -191,12 +191,27 @@ def stranger_checks(runner: Runner, bin_dir: Path, work: Path) -> None:
                             str(work / ".probe"), "trueline-gate"],
                            capture_output=True, text=True, timeout=180)
     published = probe.returncode == 0
+    readme = (ROOT / "README.md").read_text()
     if published:
         check("pip install trueline-gate resolves from the index", True)
     else:
-        check("the README says publishing has not happened, and the index agrees",
-              "not on PyPI yet" in (ROOT / "README.md").read_text(),
-              "the package is not on PyPI and the README does not say so")
+        # Not on PyPI: the README must not send anyone there, and the route it does give
+        # must be a URL that exists.
+        bare = "pip install trueline-gate" in readme or "pip install 'trueline-gate" in readme
+        check("the README does not tell a reader to pip install from PyPI while the package is not there",
+              not bare, "the README carries a PyPI install line the index cannot serve")
+        wheel = re.search(r"https://github\.com/[^\s)]+/releases/download/[^\s)]+\.whl", readme)
+        if not wheel:
+            check("the README gives a release wheel URL", False, "no release asset URL found")
+        else:
+            import urllib.request
+            try:
+                with urllib.request.urlopen(wheel.group(0), timeout=60) as r:
+                    size = len(r.read())
+                check("the release wheel URL in the README resolves", r.status == 200 and size > 10000,
+                      f"status {r.status}, {size} bytes")
+            except Exception as exc:                     # noqa: BLE001 - reported, not raised
+                check("the release wheel URL in the README resolves", False, str(exc)[:160])
 
     # a sampled run on a moved corpus must not pass
     e = subprocess.run([trueline, "--state", str(work / ".trueline-demo"), "gate",
