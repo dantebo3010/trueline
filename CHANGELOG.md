@@ -21,9 +21,8 @@ included; the 4,000-document corpus built by `tools.make_wide` yields 264 questi
 ### Dense arms are the default when the machine can run them
 `gate` gates every arm the machine can run (lexical, dense, hybrid with fastembed
 installed) and prints which it chose. `--fast` forces lexical, `--full` forces dense.
-Embeddings are cached by content hash in `.trueline/embeddings.json`: a 4,000-document corpus
-went from 49.6s to 24.9s cold and 0.86s warm, the demo corpus from 3.66s to 2.06s cold and
-0.97s warm.
+Embeddings are cached by content hash in `.trueline/embeddings.json`, so a gate that
+re-runs on an unchanged corpus embeds nothing.
 
 ### Scale: three fixes, in the order they mattered
 - A quadratic set rebuild in `gate` (the set of current document ids was rebuilt inside a
@@ -38,11 +37,11 @@ went from 49.6s to 24.9s cold and 0.86s warm, the demo corpus from 3.66s to 2.06
 - An incremental manifest of path, size and mtime, so a gate on an unchanged folder reuses
   the last parse instead of re-reading every file.
 
-An IVF approximate index for the dense arms was built and measured, and not shipped: on
-50,000 vectors of 384 dimensions the exact scan is 6.5 ms per query, so 205 questions cost
-1.3s of a warm dense gate while parsing costs 3.6s and a cold embedding pass costs tens of
-minutes. It would have bought a fraction of a second and added recall risk to the number
-the tool exists to measure.
+An IVF approximate index for the dense arms was built, measured and not shipped. The exact
+scan is not where the time goes: parsing and the cold embedding pass dominate a warm dense
+gate by a wide margin, so the index would have bought a fraction of the total and added
+recall risk to the number the tool exists to measure. No figure is quoted, because the
+measurement was taken on a corpus that is not in this repository.
 
 ### An MCP server, so an agent can gate its own change
 Four of the five verbs are MCP tools over stdio (`pip install '.[mcp]'` from a clone, then `trueline-mcp`),

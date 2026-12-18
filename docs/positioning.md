@@ -58,7 +58,8 @@ repo rather than asserted:
   take minutes; with that fixed, an inverted index plus numpy scoring, and an incremental
   manifest, the same gate is 9.4s cold and 5.4s warm on one vCPU (`docs/benchmarks.md`).
   An approximate vector index was built, measured and deliberately not shipped: the exact
-  scan is 6.5 ms per query at 50,000 vectors, which is not where the time goes.
+  scan is not where the time goes. No figure is quoted here, because the measurement was
+  taken on a corpus that is not in this repository.
 
 The honest gap that remains: everything here is about **retrieval**, and none of it looks
 at whether an answer reads well. The tools in the table are mostly about that second

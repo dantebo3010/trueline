@@ -73,12 +73,11 @@ records. That is I/O plus regex plus object construction, all improvable in Pyth
 the reads, skip the dataclass round-trip, avoid `asdict` on every document, which the
 profile shows at 2.7 s of the 8 s ingest under `cProfile`).
 
-The dense arms are a different shape of cost and are not in the table above. Measured
-earlier on a 466-note vault: 24.9 s cold and 0.86 s warm with the embedding cache in
-`.trueline/embeddings.json`, against 49.6 s before the cache existed. Extrapolating the
-cold rate to 50,000 documents gives roughly forty minutes to embed the corpus once, which
-is why the cache exists and why an approximate index, not a faster language, is the next
-thing that matters for the dense path.
+The dense arms are a different shape of cost and are not in the table above. Embedding a
+large corpus once is the expensive part, which is why vectors are cached by content hash in
+`.trueline/embeddings.json` and why the gate on an unchanged corpus embeds nothing. This
+note carries no dense timing, because the only dense timings measured so far were taken on a
+corpus that is not in this repository and cannot be rebuilt from it.
 
 ## Answer
 
