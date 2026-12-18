@@ -1,0 +1,29 @@
+name: test
+
+on: [push, pull_request]
+
+jobs:
+  harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Retrieval stack
+        run: pip install -r requirements.txt
+      - name: Synthetic vault, corpus, census
+        run: |
+          python -m tools.make_vault_s --notes 200 --out tests/vault-s
+          python -m verbatim_gate.ingest --vault tests/vault-s --out corpus
+          python -m verbatim_gate.census --corpus corpus --json results/census.json
+      - name: Every arm the runner can run
+        run: python -m verbatim_gate.matrix --corpus corpus --questions tests/vault-s-questions.yaml
+      - name: Agentic arms against the stub model
+        run: |
+          python -m tools.stub_llm --port 8099 &
+          sleep 1
+          VERBATIM_LLM_URL=http://127.0.0.1:8099/v1 python -m verbatim_gate.agentic --corpus corpus \
+            --questions tests/vault-s-questions.yaml --arm G --policy llm --limit 3
+      - name: Results page renders
+        run: python -m verbatim_gate.report --sample
