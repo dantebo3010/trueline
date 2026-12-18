@@ -61,6 +61,73 @@ class SecondShapeTest(unittest.TestCase):
         self.assertEqual(self.gate("quotes-imported"), 1)
 
 
+class ReportTest(unittest.TestCase):
+    """The report is built from the same gate result the terminal prints."""
+
+    def test_a_failing_gate_writes_both_formats_with_the_cause_in_them(self) -> None:
+        state = ROOT / "tests" / ".verbatim-report"
+        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "init",
+                        "--folder", str(DEMO / "corpus-v1"), "--force"],
+                       check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+        html_path = ROOT / "tests" / ".report.html"
+        md_path = ROOT / "tests" / ".report.md"
+        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "gate",
+                            "--folder", str(DEMO / "corpus-v2"), "--fast",
+                            "--report", str(html_path)],
+                           cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        html = html_path.read_text()
+        self.assertIn("Failed", html)
+        self.assertIn("near-duplicate dilution", html)
+        self.assertIn("dedupe on ingest", html)
+        self.assertIn("Paired test", html)
+
+        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "gate",
+                        "--folder", str(DEMO / "corpus-v2"), "--fast",
+                        "--report", str(md_path)],
+                       cwd=ROOT, capture_output=True, text=True)
+        md = md_path.read_text()
+        self.assertIn("verbatim gate: failed", md)
+        self.assertIn("- cause:", md)
+        self.assertIn("- fix:", md)
+
+
+class McpServerTest(unittest.TestCase):
+    """The MCP tools are the CLI, reached over the protocol an agent speaks."""
+
+    def test_the_server_lists_the_four_verbs(self) -> None:
+        try:
+            import mcp  # noqa: F401
+        except ImportError:
+            self.skipTest("mcp is an optional extra")
+        from verbatim_gate import mcp_server
+        names = set()
+        for name in ("verbatim_init", "verbatim_gate", "verbatim_explain", "verbatim_run"):
+            self.assertTrue(hasattr(mcp_server, name), name)
+            names.add(name)
+        self.assertEqual(len(names), 4)
+
+    def test_the_tool_output_is_the_cli_output(self) -> None:
+        try:
+            import mcp  # noqa: F401
+        except ImportError:
+            self.skipTest("mcp is an optional extra")
+        from verbatim_gate.mcp_server import verbatim_gate as tool_gate
+
+        state = ROOT / "tests" / ".verbatim-mcp"
+        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "init",
+                        "--folder", str(DEMO / "corpus-v1"), "--force"],
+                       check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
+        # the tool runs the CLI with these arguments; the CLI with the same arguments must
+        # produce the same text, which is the claim "one code path" makes
+        out = tool_gate(folder=str(DEMO / "corpus-v2"), state=str(state), fast=True)
+        cli = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "gate",
+                              "--folder", str(DEMO / "corpus-v2"), "--fast"],
+                             cwd=ROOT, capture_output=True, text=True)
+        body = out.split("\n\n", 1)[1]
+        self.assertEqual(body.strip(), cli.stdout.strip())
+
+
 class AnswersVerbTest(unittest.TestCase):
     """Answer-level metrics are opt-in and never on the gate's path."""
 

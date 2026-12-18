@@ -71,6 +71,11 @@ def cmd_gate(a) -> int:
                      latency_factor=a.latency_factor, retriever=retriever,
                      retriever_name=a.retriever or "bm25")
     snap, base = g["snap"], g["baseline"]
+    if getattr(a, "report", None):
+        from . import report
+        written = report.write(g, a.report, folder=str(g["snap"]["folder"]))
+        print(f"  report  {written}")
+
     if a.json:
         print(json.dumps({"failed": g["failed"], "deltas": g["deltas"],
                           "regressed": [d["id"] for d in g["diagnoses"]],
@@ -328,6 +333,9 @@ def main(argv: list[str] | None = None) -> int:
                         "required on a pull request, or the branch is compared with itself")
     p.add_argument("--sample", type=int, default=0,
                    help="score at most N dev questions, chosen by hash; for very large corpora")
+    p.add_argument("--report", default=None,
+                   help="write the verdict as a file: .html for a dark page a human can read, "
+                        ".md for a pull request comment")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_gate)
 

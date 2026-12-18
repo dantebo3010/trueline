@@ -1,0 +1,110 @@
+"""An MCP server over the same four verbs, so a coding agent can gate its own change.
+
+This is a thin layer, on purpose: every tool here calls `verbatim_gate.cli.main` in the
+same process, so there is exactly one code path and the MCP answer is byte-identical to
+the CLI answer. Nothing here adds a model, a network call, or a second implementation of
+the gate.
+
+Run it with:
+
+    pip install 'verbatim-gate[mcp]'
+    verbatim-mcp                  # speaks MCP over stdio
+
+Client configuration for Claude Code, Cursor and anything else standard is in
+docs/mcp.md.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+from typing import Any
+
+try:  # mcp 2.x
+    from mcp.server.mcpserver import MCPServer as _Server
+except ImportError:  # pragma: no cover - mcp 1.x
+    from mcp.server.fastmcp import FastMCP as _Server  # type: ignore
+
+from . import __version__
+from .cli import main as cli_main
+
+server = _Server(
+    name="verbatim",
+    version=__version__,
+    instructions=(
+        "Gate a retrieval corpus before and after a change. `verbatim_gate` compares the "
+        "corpus with a stored baseline and exits non-zero when retrieval got worse, naming "
+        "the cause; `verbatim_explain` takes one failing question apart. Everything runs "
+        "locally with no model and no key, and the output is identical to the CLI's."
+    ),
+)
+
+
+def _run(argv: list[str]) -> dict[str, Any]:
+    """Run the CLI as a subprocess and return what a shell would have shown.
+
+    A subprocess rather than an in-process call on purpose: the MCP server writes its own
+    JSON-RPC to stdout, and the CLI prints to stdout too. Redirecting global streams inside
+    the server process would put the protocol frames in the same buffer as the answer, so
+    the boundary is a real one. The code path is still exactly one: `python -m
+    verbatim_gate.cli`, the same entry point the console script uses.
+    """
+    proc = subprocess.run([sys.executable, "-m", "verbatim_gate.cli", *argv],
+                          capture_output=True, text=True)
+    output = (proc.stdout or "").strip()
+    err = (proc.stderr or "").strip()
+    if err:
+        output = f"{output}\n{err}".strip()
+    return {"exit_code": proc.returncode, "output": output}
+
+
+def _render(result: dict[str, Any], headline: str, verdict: bool = True) -> str:
+    if not verdict:
+        return f"{headline}\n\n{result['output']}"
+    outcome = "passed" if result["exit_code"] == 0 else f"FAILED (exit {result['exit_code']})"
+    return f"{headline}: {outcome}\n\n{result['output']}"
+
+
+@server.tool(description="Build the question set and store a baseline for a corpus folder.")
+def verbatim_init(folder: str, state: str = ".verbatim", full: bool = False) -> str:
+    argv = ["--state", state, "init", "--folder", folder]
+    if full:
+        argv.append("--full")
+    return _render(_run(argv), f"init {folder}")
+
+
+@server.tool(description=(
+    "Compare a corpus with its stored baseline. Exits non-zero and names the cause when "
+    "retrieval got worse, which is the check to run after changing a chunker, an index or "
+    "the corpus itself."))
+def verbatim_gate(folder: str, state: str = ".verbatim", fast: bool = True,
+                  baseline_ref: str | None = None, sample: int = 0) -> str:
+    argv = ["--state", state, "gate", "--folder", folder]
+    if fast:
+        argv.append("--fast")
+    if baseline_ref:
+        argv += ["--baseline-ref", baseline_ref]
+    if sample:
+        argv += ["--sample", str(sample)]
+    return _render(_run(argv), f"gate {folder}")
+
+
+@server.tool(description="Take one failing question apart: rank before, rank now, the cause, the fix.")
+def verbatim_explain(question_id: str, folder: str, state: str = ".verbatim") -> str:
+    return _render(_run(["--state", state, "explain", question_id, "--folder", folder]),
+                   f"explain {question_id}", verdict=False)
+
+
+@server.tool(description="Run every retrieval arm the machine can run, with one verdict and a prescription.")
+def verbatim_run(folder: str, state: str = ".verbatim", full: bool = False) -> str:
+    argv = ["--state", state, "run", "--folder", folder]
+    if full:
+        argv.append("--full")
+    return _render(_run(argv), f"run {folder}")
+
+
+def main() -> None:
+    server.run("stdio")
+
+
+if __name__ == "__main__":
+    main()

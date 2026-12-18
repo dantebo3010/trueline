@@ -27,3 +27,6 @@ fixtures/baseline/corpus/
 # build artifacts
 build/
 *.egg-info/
+tests/.verbatim-*
+tests/.report.*
+demo/.verbatim-mcp-demo/

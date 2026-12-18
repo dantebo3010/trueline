@@ -35,10 +35,13 @@ dense = ["fastembed>=0.4"]
 docs = ["pypdf>=4.0"]
 # the benchmark numbers in docs/benchmarks.md were produced with numpy present
 fast = ["numpy>=1.26"]
-dev = ["numpy>=1.26", "fastembed>=0.4", "pypdf>=4.0"]
+# the MCP server, so a coding agent can gate its own change; see docs/mcp.md
+mcp = ["mcp>=1.0"]
+dev = ["numpy>=1.26", "fastembed>=0.4", "pypdf>=4.0", "mcp>=1.0"]
 
 [project.scripts]
 verbatim = "verbatim_gate.cli:main"
+verbatim-mcp = "verbatim_gate.mcp_server:main"
 
 [project.urls]
 Homepage = "https://github.com/phanindrasai27/verbatim"
@@ -48,3 +51,6 @@ Changelog = "https://github.com/phanindrasai27/verbatim/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 packages = ["verbatim_gate"]
+
+[tool.setuptools.package-data]
+verbatim_gate = ["report_template.html"]

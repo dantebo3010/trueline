@@ -34,8 +34,15 @@ inputs:
     description: "Install this action's package before running. Set false if it is already on PATH."
     required: false
     default: "true"
+  report:
+    description: "Write the verdict to this path. .html is a dark page a human can read, .md is a pull request comment."
+    required: false
+    default: "verbatim-gate.md"
 
 outputs:
+  report:
+    description: "Path of the written report, empty when report was set to an empty string"
+    value: ${{ steps.gate.outputs.report }}
   verdict:
     description: "pass or fail"
     value: ${{ steps.gate.outputs.verdict }}
@@ -56,5 +63,6 @@ runs:
         INPUT_FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
         INPUT_INSTALL: ${{ inputs.install }}
         INPUT_BASELINE_REF: ${{ inputs.baseline-ref }}
+        INPUT_REPORT: ${{ inputs.report }}
         VERBATIM_PACKAGE: ${{ github.action_path }}
       run: bash "${{ github.action_path }}/scripts/action-gate.sh"

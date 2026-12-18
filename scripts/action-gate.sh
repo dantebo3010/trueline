@@ -41,6 +41,12 @@ if [ -n "$baseline_ref" ]; then
   fi
 fi
 
+# The report is written from the same run, so the comment and the terminal cannot disagree.
+report="${INPUT_REPORT:-}"
+if [ -n "$report" ]; then
+  args+=(--report "$report")
+fi
+
 verbatim "${args[@]}"
 code=$?
 
@@ -49,6 +55,7 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
   {
     echo "verdict=$verdict"
     echo "exit-code=$code"
+    if [ -n "$report" ]; then echo "report=$report"; fi
   } >> "$GITHUB_OUTPUT"
 fi
 echo "verdict=$verdict exit-code=$code"

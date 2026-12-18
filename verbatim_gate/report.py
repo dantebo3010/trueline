@@ -1,274 +1,211 @@
-"""Render the results page: one dark, self-contained HTML file.
+"""A gate verdict a human can read: one dark HTML page, and a Markdown summary for a PR.
 
-Reads whatever exists in results/ and degrades honestly: a missing arm is shown as
-missing, not as a zero. The page is the deliverable a reader actually looks at, so
-it carries the numbers, the sample sizes and the caveats next to the chart.
-
-    python -m verbatim_gate.report                       # results/ -> results/report.html
-    python -m verbatim_gate.report --sample              # layout check with clearly-labelled fake data
+Both are built from the same `gate()` result the terminal prints, so the three views cannot
+disagree. No external assets, no scripts, no fonts to fetch: one file you can open from a
+CI artifact or attach to an email.
 """
 from __future__ import annotations
 
-import argparse
 import html
 import json
+from datetime import datetime
 from pathlib import Path
-
-ARMS = {"A": "full context", "B": "dense top-k", "C": "BM25", "D": "hybrid RRF",
-        "E": "hybrid + rerank", "E+": "hybrid + rerank + recency + thread collapse", "F": "agentic grep",
-        "G": "agentic index"}
-FAMILIES = ["pinpoint", "current_belief", "superseded", "aggregation", "multi_hop", "unanswerable"]
-
-SAMPLE = {
-    "A": {"overall": {"n": 24, "recall@5": 0.94, "mrr": 0.88, "ndcg@10": 0.90}, "cost": 1.42, "seconds": 5400,
-          "by_family": {f: {"n": 4, "recall@5": 0.92, "mrr": 0.86} for f in FAMILIES[:-1]}},
-    "C": {"overall": {"n": 80, "recall@5": 0.61, "mrr": 0.44, "ndcg@10": 0.52}, "cost": 0.0, "seconds": 0.4,
-          "by_family": {"pinpoint": {"n": 16, "recall@5": 0.81, "mrr": 0.66},
-                        "current_belief": {"n": 14, "recall@5": 0.52, "mrr": 0.38},
-                        "superseded": {"n": 12, "recall@5": 0.33, "mrr": 0.21},
-                        "aggregation": {"n": 12, "recall@5": 0.25, "mrr": 0.12},
-                        "multi_hop": {"n": 12, "recall@5": 0.58, "mrr": 0.41}}},
-    "D": {"overall": {"n": 80, "recall@5": 0.74, "mrr": 0.58, "ndcg@10": 0.65}, "cost": 0.0, "seconds": 3.1,
-          "by_family": {"pinpoint": {"n": 16, "recall@5": 0.88, "mrr": 0.74},
-                        "current_belief": {"n": 14, "recall@5": 0.66, "mrr": 0.51},
-                        "superseded": {"n": 12, "recall@5": 0.50, "mrr": 0.35},
-                        "aggregation": {"n": 12, "recall@5": 0.42, "mrr": 0.25},
-                        "multi_hop": {"n": 12, "recall@5": 0.71, "mrr": 0.58}}},
-    "E+": {"overall": {"n": 80, "recall@5": 0.71, "mrr": 0.60, "ndcg@10": 0.65}, "cost": 0.0, "seconds": 99.0,
-          "by_family": {"pinpoint": {"n": 16, "recall@5": 0.72, "mrr": 0.60},
-                        "current_belief": {"n": 14, "recall@5": 0.88, "mrr": 0.79},
-                        "superseded": {"n": 12, "recall@5": 0.83, "mrr": 0.70},
-                        "aggregation": {"n": 12, "recall@5": 0.40, "mrr": 0.24},
-                        "multi_hop": {"n": 12, "recall@5": 0.70, "mrr": 0.58}}},
-    "E": {"overall": {"n": 80, "recall@5": 0.81, "mrr": 0.69, "ndcg@10": 0.74}, "cost": 0.0, "seconds": 96.0,
-          "by_family": {"pinpoint": {"n": 16, "recall@5": 0.91, "mrr": 0.80},
-                        "current_belief": {"n": 14, "recall@5": 0.79, "mrr": 0.67},
-                        "superseded": {"n": 12, "recall@5": 0.75, "mrr": 0.61},
-                        "aggregation": {"n": 12, "recall@5": 0.44, "mrr": 0.28},
-                        "multi_hop": {"n": 12, "recall@5": 0.83, "mrr": 0.71}}},
-    "F": {"overall": {"n": 24, "recall@5": 0.86, "mrr": 0.72, "ndcg@10": 0.77}, "cost": 0.0, "seconds": 1440,
-          "by_family": {f: {"n": 4, "recall@5": 0.84, "mrr": 0.70} for f in FAMILIES[:-1]}},
-    "G": {"overall": {"n": 24, "recall@5": 0.88, "mrr": 0.76, "ndcg@10": 0.80}, "cost": 0.0, "seconds": 1320,
-          "by_family": {f: {"n": 4, "recall@5": 0.86, "mrr": 0.73} for f in FAMILIES[:-1]}},
-}
+from typing import Any
 
 CSS = """
-:root{--bg:#0a0c0f;--panel:#12151a;--line:#232830;--text:#e8e6e1;--dim:#98a0aa;--lime:#c6f24e;--amber:#ffb347}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:'DejaVu Sans',system-ui,sans-serif;line-height:1.5}
-.wrap{max-width:960px;margin:0 auto;padding:40px 24px 80px}
-.kicker{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--lime);font-weight:700}
-h1{font-size:34px;margin:8px 0 6px;letter-spacing:-.02em}
-h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:38px 0 10px}
-p{color:#d6d3cd;margin:0 0 10px}
-.small{font-size:13px;color:var(--dim)}
-.banner{border:1px solid #6b4a12;background:#1a1408;color:var(--amber);padding:10px 14px;border-radius:6px;font-size:13px;margin:16px 0}
-table{width:100%;border-collapse:collapse;margin:6px 0 8px}
-th{text-align:left;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);padding:0 10px 8px 0;border-bottom:1px solid var(--line)}
-td{font-size:13px;padding:8px 10px 8px 0;border-bottom:1px solid #171b21}
-td.n{font-family:'DejaVu Sans Mono',monospace;color:var(--lime)}
-td.k{color:#fff;font-weight:700}
-.stat{display:inline-block;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:6px 8px 0 0;min-width:130px}
-.stat b{display:block;font-family:'DejaVu Sans Mono',monospace;font-size:20px;color:var(--lime)}
-.stat span{font-size:11px;color:var(--dim)}
-.bar{height:22px;background:#171b21;border-radius:3px;overflow:hidden;display:flex;align-items:center}
-.bar>i{display:block;height:100%;background:var(--lime)}
-.bar span{position:absolute;margin-left:8px;font-size:11px;color:#0a0c0f;font-weight:700}
-.row{display:grid;grid-template-columns:150px 1fr 52px;gap:10px;align-items:center;margin:6px 0;font-size:12px}
-.heat{width:100%;border-collapse:collapse}
-.heat td,.heat th{text-align:center;font-size:12px;padding:6px}
-.foot{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-size:11px;color:#6b7480}
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 40px 24px; background: #0d1117; color: #e6edf3;
+       font: 15px/1.6 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 940px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; color: #8b949e;
+     margin: 36px 0 12px; font-weight: 600; }
+.muted { color: #8b949e; }
+.banner { border-radius: 10px; padding: 18px 20px; margin: 24px 0 8px; border: 1px solid; }
+.pass { background: #0f2a1d; border-color: #238636; }
+.fail { background: #2d1214; border-color: #da3633; }
+.banner .verdict { font-size: 19px; font-weight: 650; }
+.banner .why { margin-top: 6px; color: #c9d1d9; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em;
+     color: #8b949e; border-bottom: 1px solid #30363d; padding: 6px 10px 6px 0; font-weight: 600; }
+td { padding: 7px 10px 7px 0; border-bottom: 1px solid #21262d; }
+td.num { text-align: right; }
+.fail-text { color: #ff7b72; font-weight: 600; }
+.ok-text { color: #3fb950; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.card { border: 1px solid #30363d; border-radius: 10px; padding: 16px 18px; margin: 12px 0;
+        background: #11161d; }
+.card .q { font-weight: 600; }
+.kv { display: grid; grid-template-columns: 92px 1fr; gap: 4px 14px; margin-top: 10px; }
+.kv dt { color: #8b949e; font-size: 13px; }
+.kv dd { margin: 0; }
+footer { margin-top: 44px; color: #6e7681; font-size: 13px; }
 """
 
 
-def esc(x) -> str:
-    return html.escape(str(x))
+def _e(value: Any) -> str:
+    return html.escape(str(value), quote=True)
 
 
-def bar_row(label: str, value: float, width: int = 320) -> str:
-    pct = max(0.0, min(1.0, value))
-    return (f'<div class="row"><div>{esc(label)}</div>'
-            f'<div class="bar"><i style="width:{pct*100:.0f}%"></i></div>'
-            f'<div class="n">{value:.2f}</div></div>')
+def _delta(value: float) -> str:
+    return f"{value:+.2f}"
 
 
-def heat(v: float) -> str:
-    if v is None:
-        return '<td style="color:#3a4048">-</td>'
-    alpha = 0.12 + 0.78 * max(0.0, min(1.0, v))
-    return f'<td style="background:rgba(198,242,78,{alpha:.2f});color:#0a0c0f;font-weight:700">{v:.2f}</td>'
+def to_html(g: dict[str, Any], folder: str = "", title: str = "verbatim gate") -> str:
+    passed = not g.get("failed")
+    arms = g.get("now", {})
+    base = g.get("baseline", {})
+    banner_class = "pass" if passed else "fail"
+    verdict = "Passed" if passed else "Failed"
 
-
-def build(results: dict, census: dict | None, agentic: list, sample: bool) -> str:
-    parts = []
-    parts.append('<div class="wrap">')
-    parts.append('<div class="kicker">Verbatim &middot; results</div>')
-    parts.append('<h1>Which retrieval interface wins on a personal corpus</h1>')
-    parts.append('<p class="small">Retrieval metrics are computed against the source notes named in each '
-                 'question, so the score measures retrieval rather than how a model happened to phrase an answer. '
-                 'Every arm uses the same corpus, the same questions and the same k.</p>')
-    if sample:
-        parts.append('<div class="banner">SAMPLE DATA. This page was rendered from a labelled demo set to check '
-                     'the layout. No run has produced these numbers.</div>')
-
-    if census:
-        parts.append('<h2>The corpus</h2>')
-        parts.append(f'<div class="stat"><b>{census.get("documents","?")}</b><span>documents</span></div>')
-        parts.append(f'<div class="stat"><b>{census.get("tokens","?"):,}</b><span>tokens</span></div>')
-        parts.append(f'<div class="stat"><b>{census.get("date_range",{}).get("first","?")}</b><span>earliest note</span></div>')
-        parts.append(f'<div class="stat"><b>{census.get("near_duplicate_pairs","?")}</b><span>near-duplicate pairs</span></div>')
-        parts.append(f'<div class="stat"><b>{census.get("avg_tokens_per_doc","?")}</b><span>tokens per note</span></div>')
-
-    parts.append('<h2>Retrieval quality, by interface</h2>')
-    parts.append('<table><tr><th>Arm</th><th>Interface</th><th>n</th><th>recall@5</th><th>MRR</th>'
-                 '<th>nDCG@10</th><th>seconds</th><th>cost</th></tr>')
-    for arm, name in ARMS.items():
-        r = results.get(arm)
-        if not r:
-            parts.append(f'<tr><td class="k">{arm}</td><td>{esc(name)}</td><td colspan="6" class="small">not run</td></tr>')
-            continue
-        o = r["overall"]
-        cost = r.get("cost")
-        parts.append(f'<tr><td class="k">{arm}</td><td>{esc(name)}</td><td class="n">{o["n"]}</td>'
-                     f'<td class="n">{o["recall@5"]:.2f}</td><td class="n">{o["mrr"]:.2f}</td>'
-                     f'<td class="n">{o["ndcg@10"]:.2f}</td><td class="n">{r.get("seconds", 0):.0f}</td>'
-                     f'<td class="n">{"$0" if not cost else f"${cost:.2f}"}</td></tr>')
-    parts.append('</table>')
-
-    parts.append('<h2>Recall@5, one bar per interface</h2>')
-    for arm, name in ARMS.items():
-        r = results.get(arm)
-        if r:
-            parts.append(bar_row(f"{arm}  {name}", r["overall"]["recall@5"]))
-
-    if any("by_family" in r for r in results.values()):
-        parts.append('<h2>Where each interface fails</h2>')
-        parts.append('<p class="small">Recall@5 per question family. This table is the useful product: '
-                     'it says which interface to reach for, not which one to standardise on. Unanswerable '
-                     'questions have no source notes, so recall is undefined for them and they are '
-                     'scored on refusal instead: a dash, never a zero.</p>')
-        parts.append('<table class="heat"><tr><th>family</th>' +
-                     "".join(f"<th>{a}</th>" for a in ARMS) + '</tr>')
-        for fam in FAMILIES:
-            cells = []
-            for arm in ARMS:
-                r = results.get(arm)
-                v = None
-                if r and fam in r.get("by_family", {}):
-                    v = r["by_family"][fam]["recall@5"]
-                cells.append(heat(v))
-            parts.append(f'<tr><th style="text-align:left">{fam}</th>' + "".join(cells) + '</tr>')
-        parts.append('</table>')
-
-    if agentic:
-        parts.append('<h2>The agentic arms, measured</h2>')
-        turns = [t["n_turns"] for t in agentic]
-        docs = [len(t["docs_read"]) for t in agentic]
-        secs = [t["seconds"] for t in agentic]
-        parts.append(f'<p class="small">{len(agentic)} questions. Mean turns {sum(turns)/len(turns):.1f}, '
-                     f'mean notes read {sum(docs)/len(docs):.1f}, mean wall clock {sum(secs)/len(secs):.0f}s. '
-                     f'The cost of an interface is this column, not an opinion.</p>')
-        parts.append('<table><tr><th>question</th><th>turns</th><th>notes read</th><th>seconds</th><th>refused</th></tr>')
-        for t in agentic[:12]:
-            parts.append(f'<tr><td>{esc(t["question"][:70])}</td><td class="n">{t["n_turns"]}</td>'
-                         f'<td class="n">{len(t["docs_read"])}</td><td class="n">{t["seconds"]:.0f}</td>'
-                         f'<td class="n">{t["refused"]}</td></tr>')
-        parts.append('</table>')
-
-    sweep_path = Path("results/sweep.json")
-    if sweep_path.exists():
-        sw = json.loads(sweep_path.read_text())
-        parts.append('<h2>The corpus-size sweep</h2>')
-        parts.append('<p class="small">The same questions against the same vault at three sizes. '
-                     'Context tokens is what the answer step has to read at k=5; share of corpus is '
-                     'that against reading everything. The cost side is exact. The quality side of '
-                     'arm A needs a language model and is pending, not guessed.</p>')
-        parts.append('<table><tr><th>level</th><th>documents</th><th>tokens</th><th>arm</th>'
-                     '<th>recall@5</th><th>context tokens</th><th>share of corpus</th></tr>')
-        for row in sw["levels"]:
-            first = True
-            for arm, v in row["arms"].items():
-                head = (f'<td class="k">{row["level"]}</td><td class="n">{row["documents"]}</td>'
-                        f'<td class="n">{row["tokens"]:,}</td>') if first else '<td></td><td></td><td></td>'
-                first = False
-                if "status" in v:
-                    parts.append(f'<tr>{head}<td>{esc(v["name"])}</td><td colspan="3" class="small">{esc(v["status"])}</td></tr>')
-                else:
-                    parts.append(f'<tr>{head}<td>{esc(v["name"])}</td><td class="n">{v["recall@5"]:.2f}</td>'
-                                 f'<td class="n">{v["context_tokens"]:,}</td>'
-                                 f'<td class="n">{v["share_of_corpus"]*100:.1f}%</td></tr>')
-        parts.append('</table>')
-
-    mp = Path("results/mechanisms.json")
-    if mp.exists():
-        m = json.loads(mp.read_text())
-        m1, m2, m3 = m["m1_reranker"], m["m2_boilerplate"], m["m3_aggregation"]
-        parts.append('<h2>Why each failure happens</h2>')
-        parts.append('<p class="small">Three findings, each with a mechanism test and one ablation that could '
-                     'have falsified it. All three ran on the dev split only; the sealed 20 were not touched.</p>')
-        parts.append('<table><tr><th style="width:26%">Finding</th><th>Mechanism, measured</th><th>Ablation</th></tr>')
-        parts.append(
-            f'<tr><td class="k">Reranking loses 0.27 recall</td>'
-            f'<td>{m1["top1_older_than_gold"]} of {m1["top1_older_than_gold"]+m1["top1_newer_than_gold"]} misses put an '
-            f'<b>older</b> note first, median {m1["median_days_off"]} days older. It is not that the date is hidden.</td>'
-            f'<td>Writing the date into the passage changed nothing: {m1["recall@5_before"]:.2f} to '
-            f'{m1["recall@5_with_date_in_text"]:.2f}. So the fix has to be structural, not textual.</td></tr>')
-        parts.append(
-            f'<tr><td class="k">BM25 halves when conversations arrive</td>'
-            f'<td>{m2["L2_before"]["conversation_docs_in_top5"]} conversation notes across '
-            f'{m["questions_scored"]} questions, about {m2["L2_before"]["conversation_docs_in_top5"]/max(1,m["questions_scored"]):.1f} '
-            f'of every top five. Chat lines are phrased like questions, so they match query phrasing.</td>'
-            f'<td>Strip the chat scaffolding and index without stopwords: recall@5 {m2["L2_before"]["recall@5"]:.2f} to '
-            f'{m2["L2_after_strip_scaffolding_and_stopwords"]["recall@5"]:.2f}, most of the loss recovered.</td></tr>')
-        k_rows = {r["k"]: r["recall"] for r in m3["recall_by_k"]}
-        parts.append(
-            f'<tr><td class="k">Aggregation is near zero</td>'
-            f'<td>Recall@5 {k_rows.get(5,0):.2f}, and it climbs with depth: {k_rows.get(50,0):.2f} at k=50, '
-            f'{k_rows.get(200,0):.2f} at k=200. So the answer is mostly <b>outside the top-k</b>, not absent.</td>'
-            f'<td>{m3["gold_reachable_at_full_depth"]*100:.0f}% of the needed notes are reachable at all. The '
-            f'rest is a representation gap, and no k fixes it: counting needs a tool, not a longer list.</td></tr>')
-        parts.append('</table>')
-
-    parts.append('<h2>What this does not say</h2>')
-    parts.append('<p class="small">Retrieval metrics do not measure answer quality. Answer quality is scored '
-                 'separately, on a stratified subset, with deterministic checks first and a local model judge '
-                 'second. Where an arm was run on fewer questions than another, the n column says so. '
-                 'Where a number is missing, it is missing rather than zero.</p>')
-    parts.append('<div class="foot">Verbatim &middot; generated by verbatim_gate/report.py &middot; '
-                 'no personal content in this file</div>')
-    parts.append('</div>')
-
-    return f"""<!doctype html><html><head><meta charset="utf-8">
-<title>Verbatim results</title><style>{CSS}</style></head><body>{''.join(parts)}</body></html>"""
-
-
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--results", default="results")
-    ap.add_argument("--out", default="results/report.html")
-    ap.add_argument("--sample", action="store_true")
-    a = ap.parse_args()
-    rdir = Path(a.results)
-    results, census, agentic = {}, None, []
-    if a.sample:
-        results = SAMPLE
-        census = {"documents": 173, "tokens": 9559, "date_range": {"first": "2024-02-03"},
-                  "near_duplicate_pairs": 3, "avg_tokens_per_doc": 55.3}
+    if passed:
+        why = "No question changed state, or nothing changed enough to be told apart from noise."
     else:
-        mp = rdir / "matrix.json"
-        if mp.exists():
-            raw = json.loads(mp.read_text())
-            for arm, res in raw.items():
-                results[arm] = {"overall": res["overall"], "by_family": res["by_family"],
-                                "seconds": res.get("seconds", 0), "cost": 0}
-        cp = rdir / "census.json"
-        if cp.exists():
-            census = json.loads(cp.read_text())
-        for f in sorted(rdir.glob("agentic-*.json")):
-            agentic.extend(json.loads(f.read_text()))
-    Path(a.out).write_text(build(results, census, agentic, a.sample), encoding="utf-8")
-    print(f"written: {a.out}")
+        parts = []
+        for line in g.get("failures", []):
+            parts.append(_e(line))
+        if not parts:
+            parts = [f"{len(g.get('regressed', []))} questions regressed"]
+        why = "<br>".join(parts)
+
+    arm_rows = []
+    for arm, name in g.get("arms", []):
+        now = arms.get(arm, {})
+        before = base.get("arms", {}).get(arm, {}).get("recall@k")
+        after = now.get("recall@k")
+        if before is None or after is None:
+            continue
+        drop = after - before
+        verdict_cell = ('<span class="fail-text">FAIL</span>' if drop < -g.get("tolerance", 0.05)
+                        else '<span class="ok-text">ok</span>')
+        arm_rows.append(
+            f"<tr><td class='mono'>{_e(arm)}</td><td>{_e(name)}</td>"
+            f"<td class='num'>{before:.2f}</td><td class='num'>{after:.2f}</td>"
+            f"<td class='num'>{_delta(drop)}</td><td>{verdict_cell}</td></tr>")
+
+    paired = g.get("paired") or {}
+    lines_out = []
+    for arm, pv in paired.items():
+        if pv.get("discordant"):
+            lines_out.append(f"arm {arm}: {pv.get('regressed', 0)} broke, {pv.get('recovered', 0)} "
+                             f"recovered of {pv.get('discordant', 0)} questions that changed state, "
+                             f"p={pv.get('p', 0):.3f} (alpha {pv.get('alpha', 0.05)})")
+        else:
+            lines_out.append(f"arm {arm}: no question changed state")
+    paired_line = "<br>".join(_e(x) for x in lines_out) or "no question changed state"
+
+    cards = []
+    for d in (g.get("diagnoses") or [])[:8]:
+        rule = d.get("rule") or {}
+        if not isinstance(rule, dict):
+            rule = {}
+        evidence = rule.get("evidence") or d.get("basis") or ""
+        source = rule.get("source") or ""
+        cards.append(f"""
+      <div class="card">
+        <div class="q mono">{_e(d.get('id'))}</div>
+        <div class="muted">{_e(d.get('question', ''))}</div>
+        <dl class="kv">
+          <dt>cause</dt><dd>{_e(d.get('mechanism', 'unclear'))}</dd>
+          <dt>detail</dt><dd>{_e(d.get('detail', ''))}</dd>
+          <dt>fix</dt><dd>{_e(rule.get('fix', d.get('fix', '')))}</dd>
+          <dt>basis</dt><dd class="muted">{_e(evidence)}</dd>
+          <dt>source</dt><dd class="muted">{_e(source)}</dd>
+        </dl>
+      </div>""")
+
+    latency = g.get("latency") or {}
+    latency_line = ""
+    if latency.get("ratio") is not None:
+        latency_line = (f"median retrieval {latency['baseline_ms']:.2f} ms to "
+                        f"{latency['now_ms']:.2f} ms ({latency['ratio']:.2f}x)")
+
+    generated = datetime.now().strftime("%Y-%m-%d %H:%M")
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{_e(title)}</title><style>{CSS}</style></head>
+<body><main>
+  <h1>{_e(title)}</h1>
+  <div class="muted mono">{_e(folder)}</div>
+
+  <div class="banner {banner_class}">
+    <div class="verdict">{verdict}</div>
+    <div class="why">{why}</div>
+  </div>
+
+  <h2>The corpus</h2>
+  <table>
+    <tr><th>baseline</th><td class="mono">{_e(base.get('created', '?'))}, {_e(base.get('docs', '?'))} documents, digest {_e(base.get('digest', '?'))}</td></tr>
+    <tr><th>now</th><td class="mono">{len(g.get('snap', {}).get('docs', []))} documents, digest {_e(g.get('snap', {}).get('digest', '?'))}</td></tr>
+    <tr><th>added / removed</th><td class="mono">+{len(g.get('added', []))} / -{len(g.get('removed', []))}</td></tr>
+  </table>
+
+  <h2>Arms</h2>
+  <table>
+    <tr><th>arm</th><th>retriever</th><th class="num">recall@5 before</th><th class="num">now</th><th class="num">change</th><th></th></tr>
+    {''.join(arm_rows)}
+  </table>
+
+  <h2>Paired test</h2>
+  <p>{_e(paired_line)}</p>
+
+  <h2>What broke, and what to do</h2>
+  {''.join(cards) if cards else '<p class="muted">Nothing to explain.</p>'}
+
+  <footer>
+    {_e(latency_line)}<br>
+    Generated by verbatim {_e(g.get('version', ''))} on {_e(generated)}. No model, no network.
+  </footer>
+</main></body></html>
+"""
 
 
-if __name__ == "__main__":
-    main()
+def to_markdown(g: dict[str, Any], folder: str = "") -> str:
+    """A compact PR comment. GitHub renders this; the HTML goes as an artifact."""
+    passed = not g.get("failed")
+    icon = "✅" if passed else "❌"
+    lines = [f"## {icon} verbatim gate: {'passed' if passed else 'failed'}",
+             "", f"`{folder}`" if folder else ""]
+    base = g.get("baseline", {})
+    snap = g.get("snap", {})
+    lines += ["", f"Corpus: {base.get('docs', '?')} documents at the baseline, "
+                  f"{len(snap.get('docs', []))} now (+{len(g.get('added', []))}, "
+                  f"-{len(g.get('removed', []))}).", ""]
+
+    rows = ["| arm | before | now | change |", "|---|---|---|---|"]
+    for arm, name in g.get("arms", []):
+        before = base.get("arms", {}).get(arm, {}).get("recall@k")
+        after = g.get("now", {}).get(arm, {}).get("recall@k")
+        if before is None or after is None:
+            continue
+        rows.append(f"| {arm} {name} | {before:.2f} | {after:.2f} | {_delta(after - before)} |")
+    lines += rows
+
+    for arm, pv in (g.get("paired") or {}).items():
+        if pv.get("discordant"):
+            lines += ["", f"Paired test, arm {arm}: {pv.get('regressed', 0)} broke, "
+                          f"{pv.get('recovered', 0)} recovered of {pv.get('discordant', 0)} "
+                          f"changed questions, p={pv.get('p', 0):.3f}."]
+
+    for d in (g.get("diagnoses") or [])[:5]:
+        rule = d.get("rule") if isinstance(d.get("rule"), dict) else {}
+        lines += ["", f"**`{d.get('id')}`** {d.get('question', '')}",
+                  f"- cause: {d.get('mechanism', 'unclear')}",
+                  f"- fix: {rule.get('fix', '')}"]
+
+    if g.get("failed"):
+        lines += ["", "Re-run locally: `verbatim gate --folder <path>`."]
+    return "\n".join(line for line in lines if line is not None)
+
+
+def write(g: dict[str, Any], path: str | Path, folder: str = "") -> Path:
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if p.suffix.lower() in {".md", ".markdown"}:
+        p.write_text(to_markdown(g, folder), encoding="utf-8")
+    else:
+        p.write_text(to_html(g, folder), encoding="utf-8")
+    return p

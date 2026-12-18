@@ -1,18 +1,14 @@
 # verbatim
 
-Retrieval rots silently. Someone imports a folder twice, adds a meeting-notes dump, or re-chunks the index, and search gets worse with no error, no failing test, nothing in the logs.
+You change a chunker, re-import a folder, or add a week of meeting notes, and search gets quietly worse. No error, no failing test, nothing in the logs. The first you hear about it is someone who could not find a note they know exists.
 
-This is the test that catches it, and it is built around one example.
+**verbatim answers "did my last change make retrieval worse", not "how good is my retrieval".** It records a baseline of the questions your corpus can answer, re-runs the same questions on every change, and exits 1 with the cause and the fix when one stops working. No key, no model, no network.
 
-## The failure it exists for
+## Why a percentage threshold is not enough
 
-A corpus of 4,000 notes, 205 dev questions, recall 0.57. Five of the notes the questions
-point at get flooded with short notes that repeat their words, the shape an index dump
-leaves behind. Seven questions stop working. Recall falls 4.0%.
+4,000 notes, 205 questions, recall 0.57. Five notes get flooded with short notes repeating their words, the shape an index dump leaves behind. Seven questions stop working. Recall falls 4.0%.
 
-A 5% threshold passes that change. It is under tolerance, and the average moved by less
-than the number someone picked. `python -m tools.show_gap` reproduces it, and the tool
-prints both verdicts:
+A 5% threshold passes that change. It is under tolerance, and the average moved by less than the number someone picked. `python -m tools.show_gap` reproduces it, and prints both verdicts:
 
 ```console
 7 of 205 dev questions regressed, 2 causes:
@@ -23,35 +19,57 @@ aggregate guard (5% tolerance): drop +0.040 -> pass
 paired test (alpha 0.05):       p=0.008 -> FAIL
 ```
 
-The paired test is McNemar's exact test on the questions that changed state: if the change
-is noise, each flip is a coin, so seven flips in one direction and none in the other is
-not noise. That is the whole thesis. A threshold asks whether the average moved enough. A
-test asks whether the change is distinguishable from chance on the same questions, and
-names what broke.
+The paired test is McNemar's exact test on the questions that changed state: if the change were noise, each flip would be a coin, so seven flips one way and none the other is not noise. That is the whole idea. A threshold asks whether the average moved enough. This asks whether the change is distinguishable from chance on the same questions, and then names what broke.
 
-The corpus generator behind that example is in the repo (`tools/make_wide.py`), synthetic,
-fixed seed, stated model of what a corpus is. The numbers above are from a run, not from a
-wish.
+The corpus generator behind that example is in the repo (`tools/make_wide.py`): synthetic, fixed seed, a stated model of what a corpus is. The numbers above are from a run.
 
-## In one command
+## Four commands
+
+```console
+$ verbatim init --folder notes          # build the question set, store a baseline
+$ verbatim gate --folder notes          # compare, name the cause, exit 1 on a regression
+$ verbatim explain q-lexical-009 --folder notes
+$ verbatim run --folder notes           # every arm this machine can run, one verdict
+```
+
+Or the whole demo from a bare clone, with nothing installed but Python 3.10 and up:
 
 ```console
 $ make demo-gate
 ```
 
-That builds two corpora from scratch, gates the one the baseline was built from, then
-gates the one that moved: the first passes, the second exits 1 and names the causes. From
-a bare clone with Python 3.10 or newer and nothing else installed. If you would rather not
-use make, the same three commands are under [Run it by hand](#run-it-by-hand).
+## What it does not do
 
-## What it actually does
+It does not look at answers. Every verdict is about retrieval: whether the note that answers a question still comes back in the top five. `verbatim answers` is a separate verb for answer quality, and no verdict depends on it. It does not need a model, and it will not tell you a corpus is *good*, only that a change did or did not make it worse.
 
-- `init --folder PATH` reads the folder, derives a question set from the notes by rule with the answers taken verbatim from the notes, seals a slice of it by hash, and stores a baseline in `.verbatim/`. It never writes into the folder it indexes.
-- `gate --folder PATH` re-runs those same questions against the corpus as it is now, decides with the paired test and the aggregate guard, names the mechanism behind each question that stopped working, and exits 1. This is the CI surface. It gates every arm the machine can actually run: with a local embedding backend installed (`pip install 'verbatim-gate[dense]'`, keyless, offline after the first download) that is lexical, dense and hybrid; without one it says so and gates lexical only. `--fast` forces lexical, `--full` forces the dense arms.
-- `run --folder PATH` shows every retrieval arm the machine can run, one verdict, and a prescription, for when you want to know how the corpus ranks before you gate it.
-- `explain ID --folder PATH` takes one failed question apart: baseline rank, rank now, what got above it, the cause, the fix and the basis for the fix.
+## Let the agent gate itself
 
-State lives in `.verbatim/` next to where you run it, never inside the folder being indexed: pointing this at a vault does not write a byte into that vault.
+The natural user of this is a coding agent: it changes a chunker, and it has no way to know
+whether that made retrieval worse. So the four verbs are MCP tools, and an agent can check
+before it opens a pull request.
+
+```bash
+pip install 'verbatim-gate[mcp]'
+verbatim-mcp          # MCP over stdio, four tools, no model
+```
+
+Each tool shells out to the same CLI, so the MCP answer is the CLI answer; there is no
+second implementation to drift. Client configuration for Claude Code and Cursor, and a
+worked run where an agent gates a corpus, sees the failure and reads the cause, are in
+[docs/mcp.md](docs/mcp.md). That worked run is `python -m tools.mcp_demo`, which drives the
+real server over stdio with the real client SDK.
+
+## The verdict where the reviewer is
+
+```bash
+verbatim gate --folder notes --report gate.md     # a pull request comment
+verbatim gate --folder notes --report gate.html   # a dark page, one file, no scripts
+```
+
+Both are written from the same run as the terminal output, so they cannot disagree. The
+GitHub Action takes the same path (`report:` input), and
+[docs/ci-report.md](docs/ci-report.md) has the workflow that posts the comment and keeps
+the page as an artifact.
 
 ## The numbers, from runs in this repo
 
@@ -409,10 +427,6 @@ No model writes the questions, because a question whose answer a model also wrot
 - **absent**: something the corpus never mentions
 
 The sealed slice is chosen by hash and never scored by `gate`, so the number you tune against is not the number you report.
-
-## Where it stands
-
-[docs/positioning.md](docs/positioning.md): what already exists (a lot), what this does that those do not (the prescription layer, and a question set built without a model), and what it will never catch.
 
 ## Where it sits among other tools
 
