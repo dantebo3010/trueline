@@ -15,8 +15,8 @@ on a CPU drops JSON schemas about a third of the time. Two verbs are enough:
 
 Every turn is logged, so the cost of an interface is measured, not asserted.
 
-    python -m verbatim_gate.agentic --arm G --corpus corpus --questions evals/questions.yaml --limit 5
-    python -m verbatim_gate.agentic --arm F --policy scripted   # no model needed, tests the plumbing
+    python -m trueline_gate.agentic --arm G --corpus corpus --questions evals/questions.yaml --limit 5
+    python -m trueline_gate.agentic --arm F --policy scripted   # no model needed, tests the plumbing
 """
 from __future__ import annotations
 

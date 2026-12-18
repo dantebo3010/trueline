@@ -51,7 +51,7 @@ a runner, and a verdict you can audit down to the individual question. It runs o
 dependency-free install in under a second on a small corpus.
 
 Costs: the questions are mechanical, the causes are a fixed vocabulary, and nothing here
-judges whether an answer reads well. That last one is a separate verb (`verbatim answers`)
+judges whether an answer reads well. That last one is a separate verb (`trueline answers`)
 which is opt-in, off the gate's path, and the only place a model is allowed to appear.
 
 ## Where the boundary is enforced
@@ -59,7 +59,7 @@ which is opt-in, off the gate's path, and the only place a model is allowed to a
 - `gate`, `init`, `run`, `explain`: no import of a model library anywhere in their path. The
   only optional imports are numpy (a faster scorer), fastembed (a local embedding model, no
   API), and pypdf (PDF text).
-- `verbatim answers --judge`: reaches for `VERBATIM_LLM_URL` and refuses to run without it,
+- `trueline answers --judge`: reaches for `TRUELINE_LLM_URL` and refuses to run without it,
   naming the variable. Nothing in the gate can reach that code.
 - The MCP server exposes the four gate verbs and deliberately not `answers`, so an agent
   cannot wander into a model call while gating its own change.

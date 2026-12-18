@@ -6,7 +6,7 @@ threshold. That is a weak answerer and a fair one: it isolates retrieval from
 generation, it is deterministic, and it costs nothing, so the whole table can be
 rebuilt by anyone.
 
-    python -m verbatim_gate.answers --corpus corpus-L1 --arm D --split dev
+    python -m trueline_gate.answers --corpus corpus-L1 --arm D --split dev
 """
 from __future__ import annotations
 

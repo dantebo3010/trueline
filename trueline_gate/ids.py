@@ -1,7 +1,7 @@
 """List document ids, so questions can name their sources.
 
-    python -m verbatim_gate.ids --corpus corpus
-    python -m verbatim_gate.ids --corpus corpus --grep arranged
+    python -m trueline_gate.ids --corpus corpus
+    python -m trueline_gate.ids --corpus corpus --grep arranged
 """
 from __future__ import annotations
 import argparse, json, sys

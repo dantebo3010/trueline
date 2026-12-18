@@ -6,7 +6,7 @@ Two rules are enforced here rather than promised in prose:
    checked as a substring of that note's text at build time; a question whose answer
    is not found is dropped, not softened.
 2. Twenty questions are sealed. They are chosen by hash, recorded with a digest, and
-   `verbatim_gate/eval.py` refuses to score them unless --unseal is passed. Sealing is a file
+   `trueline_gate/eval.py` refuses to score them unless --unseal is passed. Sealing is a file
    plus a check, not a note to self.
 
     python -m tools.make_questions --corpus corpus-L1 --out evals/questions.yaml

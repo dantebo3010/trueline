@@ -1,4 +1,4 @@
-# Verbatim. Every target runs offline and costs nothing.
+# Trueline. Every target runs offline and costs nothing.
 VAULT ?= ../my-vault
 CORPUS ?= corpus
 ARM ?= C
@@ -12,17 +12,17 @@ MODEL_PATH ?= models/gemma-4-E2B-Q4_K_M.gguf
 .PHONY: gate demo help setup model server fixture vault-s ingest census ids questions eval matrix agentic report stub bootstrap clean
 
 gate:
-	./verbatim gate --folder $(VAULT)
+	./trueline gate --folder $(VAULT)
 
 demo:
 	python demo/make_demo.py
 
 demo-gate:
 	python demo/make_demo.py
-	./verbatim --state .verbatim-demo init --folder demo/corpus-v1 --force
-	./verbatim --state .verbatim-demo gate --folder demo/corpus-v1
+	./trueline --state .trueline-demo init --folder demo/corpus-v1 --force
+	./trueline --state .trueline-demo gate --folder demo/corpus-v1
 	@echo '--- now the corpus that moved: the gate must exit 1 ---'
-	./verbatim --state .verbatim-demo gate --folder demo/corpus-v2 || true
+	./trueline --state .trueline-demo gate --folder demo/corpus-v2 || true
 
 help:
 	@echo "make gate VAULT=..    exit 1 when retrieval regressed against the baseline"
@@ -59,39 +59,39 @@ vault-s:
 	python -m tools.make_vault_s --notes 200 --out tests/vault-s
 
 agentic:
-	python -m verbatim_gate.agentic --corpus $(CORPUS) --questions $(QFILE) --arm $(ARM) --policy $(POLICY)
+	python -m trueline_gate.agentic --corpus $(CORPUS) --questions $(QFILE) --arm $(ARM) --policy $(POLICY)
 
 stub:
 	python -m tools.stub_llm --port 8099
 
 report:
-	python -m verbatim_gate.report
+	python -m trueline_gate.report
 
 bootstrap:
 	./scripts/bootstrap.sh
 
 fixture:
 	python -m tools.make_fixture
-	python -m verbatim_gate.ingest --vault tests/fixture-vault --out tests/fixture-corpus
-	python -m verbatim_gate.census --corpus tests/fixture-corpus
+	python -m trueline_gate.ingest --vault tests/fixture-vault --out tests/fixture-corpus
+	python -m trueline_gate.census --corpus tests/fixture-corpus
 
 ingest:
-	python -m verbatim_gate.ingest --vault $(VAULT) --out $(CORPUS)
+	python -m trueline_gate.ingest --vault $(VAULT) --out $(CORPUS)
 
 census:
-	python -m verbatim_gate.census --corpus $(CORPUS) --json results/census.json
+	python -m trueline_gate.census --corpus $(CORPUS) --json results/census.json
 
 ids:
-	python -m verbatim_gate.ids --corpus $(CORPUS) $(if $(GREP),--grep $(GREP),)
+	python -m trueline_gate.ids --corpus $(CORPUS) $(if $(GREP),--grep $(GREP),)
 
 questions:
-	python -m verbatim_gate.check_questions --questions evals/questions.yaml
+	python -m trueline_gate.check_questions --questions evals/questions.yaml
 
 eval:
-	python -m verbatim_gate.eval --corpus $(CORPUS) --questions evals/questions.yaml --arm $(ARM)
+	python -m trueline_gate.eval --corpus $(CORPUS) --questions evals/questions.yaml --arm $(ARM)
 
 matrix:
-	python -m verbatim_gate.matrix --corpus $(CORPUS) --questions evals/questions.yaml
+	python -m trueline_gate.matrix --corpus $(CORPUS) --questions evals/questions.yaml
 
 clean:
 	rm -rf $(CORPUS) results/cache results/arm-*.json

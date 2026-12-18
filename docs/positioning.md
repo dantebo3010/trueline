@@ -21,7 +21,7 @@ The offline, keyless, CI regression gate is not a new idea. At least six project
 | toolkit-rag | no, qrels in | yes, with significance and a GitHub Action | no: which queries, not why | yes |
 | onus | no | yes, floor and drop gates | partly: `onus explain` on one item | yes |
 | raggate | no | yes | no | yes |
-| **verbatim** | **yes: by rule, answers taken from the notes, no model** | **yes, exit 1** | **yes: mechanism, basis, fix** | **yes** |
+| **trueline** | **yes: by rule, answers taken from the notes, no model** | **yes, exit 1** | **yes: mechanism, basis, fix** | **yes** |
 
 ## What this does that those do not
 

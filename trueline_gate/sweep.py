@@ -6,7 +6,7 @@ side is exact. The quality side is exact too, for retrieval. The arm A crossover
 (answer quality of full context) needs a language model and is reported as pending
 rather than guessed.
 
-    python -m verbatim_gate.sweep --questions tests/vault-s-questions.yaml
+    python -m trueline_gate.sweep --questions tests/vault-s-questions.yaml
 """
 from __future__ import annotations
 

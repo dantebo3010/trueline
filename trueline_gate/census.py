@@ -6,7 +6,7 @@ Answers, from the corpus itself:
   - how much of the corpus is near-duplicate noise
   - how much is too short to retrieve on
 
-Usage: python -m verbatim_gate.census --corpus corpus [--json out.json]
+Usage: python -m trueline_gate.census --corpus corpus [--json out.json]
 """
 from __future__ import annotations
 

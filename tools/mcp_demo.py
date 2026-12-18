@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-STATE = ROOT / "demo" / ".verbatim-mcp-demo"
+STATE = ROOT / "demo" / ".trueline-mcp-demo"
 
 
 async def demo() -> None:
@@ -24,7 +24,7 @@ async def demo() -> None:
 
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "verbatim_gate.mcp_server"],
+        args=["-m", "trueline_gate.mcp_server"],
         env=None,
     )
     async with stdio_client(params) as (read, write):
@@ -36,13 +36,13 @@ async def demo() -> None:
             def text(result) -> str:
                 return "\n".join(getattr(c, "text", "") for c in result.content)
 
-            r = await session.call_tool("verbatim_init", {"folder": "demo/corpus-v1", "state": str(STATE)})
-            print("\n$ verbatim_init demo/corpus-v1")
+            r = await session.call_tool("trueline_init", {"folder": "demo/corpus-v1", "state": str(STATE)})
+            print("\n$ trueline_init demo/corpus-v1")
             print(text(r).splitlines()[0] if text(r) else "")
 
-            r = await session.call_tool("verbatim_gate", {"folder": "demo/corpus-v2", "state": str(STATE)})
+            r = await session.call_tool("trueline_gate", {"folder": "demo/corpus-v2", "state": str(STATE)})
             out = text(r)
-            print("\n$ verbatim_gate demo/corpus-v2      # the corpus that moved")
+            print("\n$ trueline_gate demo/corpus-v2      # the corpus that moved")
             for line in out.splitlines()[:14]:
                 print(line)
 
@@ -52,10 +52,10 @@ async def demo() -> None:
                     failing = line.split()[0]
                     break
             if failing:
-                r = await session.call_tool("verbatim_explain",
+                r = await session.call_tool("trueline_explain",
                                             {"question_id": failing, "folder": "demo/corpus-v2",
                                              "state": str(STATE)})
-                print(f"\n$ verbatim_explain {failing} --folder demo/corpus-v2")
+                print(f"\n$ trueline_explain {failing} --folder demo/corpus-v2")
                 for line in text(r).splitlines()[:16]:
                     print(line)
 

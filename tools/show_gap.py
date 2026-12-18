@@ -22,11 +22,11 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-VERBATIM = ROOT / "verbatim"
+VERBATIM = ROOT / "trueline"
 
 
 def main() -> int:
-    tmp = Path(tempfile.mkdtemp(prefix="verbatim-gap-"))
+    tmp = Path(tempfile.mkdtemp(prefix="trueline-gap-"))
     notes = tmp / "notes"
     subprocess.run([sys.executable, "-m", "tools.make_wide", "--notes", "4000", "--out", str(notes)],
                    cwd=ROOT, check=True, stdout=subprocess.DEVNULL)

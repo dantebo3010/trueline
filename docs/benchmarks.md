@@ -14,14 +14,14 @@ cores. The ratios are the point.
 ```bash
 python -m tools.make_wide --notes 4000  --out /tmp/wide/notes
 python -m tools.make_wide --notes 50000 --out /tmp/wide50/notes
-verbatim --state /tmp/wide/state init --folder /tmp/wide/notes      # 264 questions, 205 dev
+trueline --state /tmp/wide/state init --folder /tmp/wide/notes      # 264 questions, 205 dev
 ```
 
 Both are the same generator at two sizes, so the question set is the same 264 questions.
 
 ## Wall time by stage
 
-`verbatim gate --fast` on an unchanged corpus, so no embeddings are involved and the
+`trueline gate --fast` on an unchanged corpus, so no embeddings are involved and the
 numbers are the lexical path: read and parse the notes, build the index, then score the
 dev questions.
 
@@ -40,7 +40,7 @@ the loop does.
 ## What numpy alone recovers
 
 The hot loop is `BM25.scores`: for every document, for every query term, a dict lookup and
-an arithmetic term. Two changes, both in `verbatim_gate/bm25.py`:
+an arithmetic term. Two changes, both in `trueline_gate/bm25.py`:
 
 1. An inverted index, built once, so a query touches only the documents that contain its
    terms instead of all of them.
@@ -71,7 +71,7 @@ profile shows at 2.7 s of the 8 s ingest under `cProfile`).
 
 The dense arms are a different shape of cost and are not in the table above. Measured
 earlier on a 466-note vault: 24.9 s cold and 0.86 s warm with the embedding cache in
-`.verbatim/embeddings.json`, against 49.6 s before the cache existed. Extrapolating the
+`.trueline/embeddings.json`, against 49.6 s before the cache existed. Extrapolating the
 cold rate to 50,000 documents gives roughly forty minutes to embed the corpus once, which
 is why the cache exists and why an approximate index, not a faster language, is the next
 thing that matters for the dense path.
@@ -90,10 +90,10 @@ nearest-neighbour index, and only then ask what language the inner loop is writt
 
 ```bash
 python -m tools.make_wide --notes 50000 --out /tmp/wide50/notes
-verbatim --state /tmp/wide50/state init --folder /tmp/wide50/notes
-time verbatim --state /tmp/wide50/state gate --folder /tmp/wide50/notes --fast
+trueline --state /tmp/wide50/state init --folder /tmp/wide50/notes
+time trueline --state /tmp/wide50/state gate --folder /tmp/wide50/notes --fast
 ```
 
 The per-stage numbers above come from `cProfile` over ingest, index build and query
 scoring, not from timers added by hand. The two-path comparison is the same corpus with
-`verbatim_gate.bm25._np` set to `None`.
+`trueline_gate.bm25._np` set to `None`.

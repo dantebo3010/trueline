@@ -18,7 +18,7 @@ M3  aggregation is near zero on every arm: is the answer outside the top-k?
     reachable at all. If it is a ceiling, k=50 fixes it. If not, retrieval is not
     the problem and the family needs a counting tool.
 
-    python -m verbatim_gate.mechanisms
+    python -m trueline_gate.mechanisms
 """
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-name: "Verbatim retrieval gate"
+name: "Trueline retrieval gate"
 description: "Fail the build when retrieval regressed against a stored baseline, and name the cause."
 author: "Phanindra Sai Bollarapu"
 branding:
@@ -13,7 +13,7 @@ inputs:
   state:
     description: "Where the baseline lives. Must be committed for the comparison to mean anything."
     required: false
-    default: ".verbatim"
+    default: ".trueline"
   tolerance:
     description: "Allowed drop in recall before the gate fails."
     required: false
@@ -37,7 +37,7 @@ inputs:
   report:
     description: "Write the verdict to this path. .html is a dark page a human can read, .md is a pull request comment."
     required: false
-    default: "verbatim-gate.md"
+    default: "trueline-gate.md"
 
 outputs:
   report:
@@ -64,5 +64,5 @@ runs:
         INPUT_INSTALL: ${{ inputs.install }}
         INPUT_BASELINE_REF: ${{ inputs.baseline-ref }}
         INPUT_REPORT: ${{ inputs.report }}
-        VERBATIM_PACKAGE: ${{ github.action_path }}
+        TRUELINE_PACKAGE: ${{ github.action_path }}
       run: bash "${{ github.action_path }}/scripts/action-gate.sh"

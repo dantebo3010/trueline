@@ -216,7 +216,7 @@ def search(corpus: Corpus, arm: str, query: str, k: int = 10, as_of: str | None 
 
     if arm in {"F", "G"}:
         raise NotImplementedError(
-            f"arm {arm} needs an answer model; run it with `python -m verbatim_gate.agentic --arm {arm}` "
+            f"arm {arm} needs an answer model; run it with `python -m trueline_gate.agentic --arm {arm}` "
             "once the local model is installed (see docs/decisions.md)"
         )
 

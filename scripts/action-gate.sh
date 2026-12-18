@@ -8,7 +8,7 @@
 set -uo pipefail
 
 folder="${INPUT_FOLDER:-.}"
-state="${INPUT_STATE:-.verbatim}"
+state="${INPUT_STATE:-.trueline}"
 tolerance="${INPUT_TOLERANCE:-0.05}"
 full="${INPUT_FULL:-false}"
 fail_on_regression="${INPUT_FAIL_ON_REGRESSION:-true}"
@@ -21,7 +21,7 @@ if [ -z "$baseline_ref" ] && [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ] && [ 
 fi
 
 if [ "$install" = "true" ]; then
-  python -m pip install --quiet --disable-pip-version-check "${VERBATIM_PACKAGE:-.}"
+  python -m pip install --quiet --disable-pip-version-check "${TRUELINE_PACKAGE:-.}"
 fi
 
 args=(--state "$state" gate --folder "$folder" --tolerance "$tolerance")
@@ -47,7 +47,7 @@ if [ -n "$report" ]; then
   args+=(--report "$report")
 fi
 
-verbatim "${args[@]}"
+trueline "${args[@]}"
 code=$?
 
 if [ "$code" -eq 0 ]; then verdict=pass; else verdict=fail; fi

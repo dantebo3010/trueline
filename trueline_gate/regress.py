@@ -4,7 +4,7 @@ The claim this tool makes is narrow and testable: retrieval rots silently when a
 corpus moves, and a stored baseline plus a named cause catches it before a user
 does. Everything here is offline, dependency-free and deterministic.
 
-State lives in .verbatim/ next to where you run it, never inside the folder being
+State lives in .trueline/ next to where you run it, never inside the folder being
 indexed: pointing this at a vault must not write a byte into that vault.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ from .counting import answer as count_answer
 from .ingest import ingest
 from .retrieval import Corpus, search
 
-STATE = Path(".verbatim")
+STATE = Path(".trueline")
 FAST_ARMS = (("C", "bm25"), ("A", "full context"))
 SLOW_ARMS = (("B", "dense"), ("D", "hybrid rrf"), ("E", "rerank"))
 K = 5
@@ -156,7 +156,7 @@ def arms_available() -> list[tuple[str, str]]:
 def load_questions(state: Path = STATE) -> list[dict]:
     path = state / "questions.jsonl"
     if not path.exists():
-        raise SystemExit("no baseline here: run `verbatim init --folder PATH` first")
+        raise SystemExit("no baseline here: run `trueline init --folder PATH` first")
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
@@ -196,7 +196,7 @@ def load_from_ref(ref: str, state: Path = STATE) -> tuple[list[dict], dict]:
 def load_baseline(state: Path = STATE) -> dict:
     path = state / "baseline.json"
     if not path.exists():
-        raise SystemExit("no baseline here: run `verbatim init --folder PATH` first")
+        raise SystemExit("no baseline here: run `trueline init --folder PATH` first")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -340,7 +340,7 @@ def _prescription(dev_qs: list[dict], fast: dict, corpus: Corpus, snap: dict) ->
             out.append(f"length: {long_gold} of the missed notes are more than twice the median note "
                        f"({int(median)} words). Chunk before indexing.")
         out.append(f"{len(failed)} retrieval questions miss the note that answers them. The note is in "
-                   f"the corpus, so the ranking is what failed: `verbatim explain <id>` names the mechanism.")
+                   f"the corpus, so the ranking is what failed: `trueline explain <id>` names the mechanism.")
     dup_qs = []
     for q in failed:
         gold = [g for g in q["sources"] if g in corpus.by_id]
@@ -399,10 +399,10 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
             if baseline.get("per_question_full"):
                 arms += [("B", "dense"), ("D", "hybrid")]
             else:
-                dense_note = ("no dense baseline stored: run `verbatim init --full` once on the model "
+                dense_note = ("no dense baseline stored: run `trueline init --full` once on the model "
                               "you trust, then gate --full compares against it")
         else:
-            dense_note = ("the dense arms need a model: `pip install 'verbatim-gate[dense]'` and rerun "
+            dense_note = ("the dense arms need a model: `pip install 'trueline-gate[dense]'` and rerun "
                           "with --full")
 
     now = {arm: score(corpus, dev_qs, arm, k, index, retriever=retriever) for arm, _ in arms}
@@ -543,7 +543,7 @@ def diagnose(q: dict, baseline: dict, corpus: Corpus, snap: dict,
     if not gold:
         return {"id": q["id"], "question": q["question"], "mechanism": "note removed", "rule": rules.for_mechanism("note removed"),
                 "detail": "the note this question was written from is no longer in the corpus",
-                "fix": "restore the note, or retire the question with `verbatim init --force`",
+                "fix": "restore the note, or retire the question with `trueline init --force`",
                 "was": base_per.get("rank"), "now": None}
 
     gid = gold[0]

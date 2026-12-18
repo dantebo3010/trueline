@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Point Verbatim at any folder of notes and get a table. No model, no key, no network.
+# Point Trueline at any folder of notes and get a table. No model, no key, no network.
 #
 #   ./scripts/point_at.sh ~/some-notes
 #

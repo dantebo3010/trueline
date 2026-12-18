@@ -17,16 +17,16 @@ tests/vault-b/
 tests/shapes/
 
 # baselines written by the tool and the tests
-.verbatim/
-.verbatim-*/
-demo/.verbatim/
-fixtures/.verbatim*/
-tests/.verbatim*/
+.trueline/
+.trueline-*/
+demo/.trueline/
+fixtures/.trueline*/
+tests/.trueline*/
 fixtures/baseline/corpus/
 
 # build artifacts
 build/
 *.egg-info/
-tests/.verbatim-*
+tests/.trueline-*
 tests/.report.*
-demo/.verbatim-mcp-demo/
+demo/.trueline-mcp-demo/

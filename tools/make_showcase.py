@@ -7,7 +7,7 @@ drift from the tool is a lie that ages badly.
 It also prints what the gate would have missed, because a page that only shows the
 wins is marketing.
 
-    python tools/make_showcase.py --out /downloads/verbatim-report.html
+    python tools/make_showcase.py --out /downloads/trueline-report.html
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from verbatim_gate import regress  # noqa: E402
+from trueline_gate import regress  # noqa: E402
 
 
 def run_everything(full: bool = True) -> dict:
@@ -149,7 +149,7 @@ def page(run: dict, missed: dict) -> str:
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>verbatim &middot; a retrieval gate, on a real run</title>
+<title>trueline &middot; a retrieval gate, on a real run</title>
 <style>{CSS}</style></head>
 <body><div class="wrap">
 
@@ -216,7 +216,7 @@ and says so.</p>
 <p class="dim">Every number above is read from the run that produced the CLI output: the same <code>init</code>, the same
 two <code>gate</code> calls, the same diagnosis objects. Nothing is typed in. Regenerate it with
 <code>python tools/make_showcase.py</code>.</p>
-<p class="foot">verbatim &middot; one file, no network, no external assets &middot; {esc(base['created'][:10])}</p>
+<p class="foot">trueline &middot; one file, no network, no external assets &middot; {esc(base['created'][:10])}</p>
 
 </div></body></html>
 """
@@ -224,7 +224,7 @@ two <code>gate</code> calls, the same diagnosis objects. Nothing is typed in. Re
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default="/downloads/verbatim-report.html")
+    ap.add_argument("--out", default="/downloads/trueline-report.html")
     a = ap.parse_args()
     run = run_everything(full=True)
     missed = missed_analysis(run)

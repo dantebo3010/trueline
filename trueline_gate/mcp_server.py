@@ -1,14 +1,14 @@
 """An MCP server over the same four verbs, so a coding agent can gate its own change.
 
-This is a thin layer, on purpose: every tool here calls `verbatim_gate.cli.main` in the
+This is a thin layer, on purpose: every tool here calls `trueline_gate.cli.main` in the
 same process, so there is exactly one code path and the MCP answer is byte-identical to
 the CLI answer. Nothing here adds a model, a network call, or a second implementation of
 the gate.
 
 Run it with:
 
-    pip install 'verbatim-gate[mcp]'
-    verbatim-mcp                  # speaks MCP over stdio
+    pip install 'trueline-gate[mcp]'
+    trueline-mcp                  # speaks MCP over stdio
 
 Client configuration for Claude Code, Cursor and anything else standard is in
 docs/mcp.md.
@@ -28,12 +28,12 @@ from . import __version__
 from .cli import main as cli_main
 
 server = _Server(
-    name="verbatim",
+    name="trueline",
     version=__version__,
     instructions=(
-        "Gate a retrieval corpus before and after a change. `verbatim_gate` compares the "
+        "Gate a retrieval corpus before and after a change. `trueline_gate` compares the "
         "corpus with a stored baseline and exits non-zero when retrieval got worse, naming "
-        "the cause; `verbatim_explain` takes one failing question apart. Everything runs "
+        "the cause; `trueline_explain` takes one failing question apart. Everything runs "
         "locally with no model and no key, and the output is identical to the CLI's."
     ),
 )
@@ -46,9 +46,9 @@ def _run(argv: list[str]) -> dict[str, Any]:
     JSON-RPC to stdout, and the CLI prints to stdout too. Redirecting global streams inside
     the server process would put the protocol frames in the same buffer as the answer, so
     the boundary is a real one. The code path is still exactly one: `python -m
-    verbatim_gate.cli`, the same entry point the console script uses.
+    trueline_gate.cli`, the same entry point the console script uses.
     """
-    proc = subprocess.run([sys.executable, "-m", "verbatim_gate.cli", *argv],
+    proc = subprocess.run([sys.executable, "-m", "trueline_gate.cli", *argv],
                           capture_output=True, text=True)
     output = (proc.stdout or "").strip()
     err = (proc.stderr or "").strip()
@@ -65,7 +65,7 @@ def _render(result: dict[str, Any], headline: str, verdict: bool = True) -> str:
 
 
 @server.tool(description="Build the question set and store a baseline for a corpus folder.")
-def verbatim_init(folder: str, state: str = ".verbatim", full: bool = False) -> str:
+def trueline_init(folder: str, state: str = ".trueline", full: bool = False) -> str:
     argv = ["--state", state, "init", "--folder", folder]
     if full:
         argv.append("--full")
@@ -76,7 +76,7 @@ def verbatim_init(folder: str, state: str = ".verbatim", full: bool = False) -> 
     "Compare a corpus with its stored baseline. Exits non-zero and names the cause when "
     "retrieval got worse, which is the check to run after changing a chunker, an index or "
     "the corpus itself."))
-def verbatim_gate(folder: str, state: str = ".verbatim", fast: bool = True,
+def trueline_gate(folder: str, state: str = ".trueline", fast: bool = True,
                   baseline_ref: str | None = None, sample: int = 0) -> str:
     argv = ["--state", state, "gate", "--folder", folder]
     if fast:
@@ -89,13 +89,13 @@ def verbatim_gate(folder: str, state: str = ".verbatim", fast: bool = True,
 
 
 @server.tool(description="Take one failing question apart: rank before, rank now, the cause, the fix.")
-def verbatim_explain(question_id: str, folder: str, state: str = ".verbatim") -> str:
+def trueline_explain(question_id: str, folder: str, state: str = ".trueline") -> str:
     return _render(_run(["--state", state, "explain", question_id, "--folder", folder]),
                    f"explain {question_id}", verdict=False)
 
 
 @server.tool(description="Run every retrieval arm the machine can run, with one verdict and a prescription.")
-def verbatim_run(folder: str, state: str = ".verbatim", full: bool = False) -> str:
+def trueline_run(folder: str, state: str = ".trueline", full: bool = False) -> str:
     argv = ["--state", state, "run", "--folder", folder]
     if full:
         argv.append("--full")

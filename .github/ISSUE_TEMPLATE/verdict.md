@@ -12,5 +12,5 @@ labels: ["verdict"]
 
 A missed regression is the important case: please say which mechanism you think was at
 work if you know, and whether the questions the gate built even covered the change. A
-false alarm is also a bug; include the `verbatim explain <id>` output for one question it
+false alarm is also a bug; include the `trueline explain <id>` output for one question it
 flagged.

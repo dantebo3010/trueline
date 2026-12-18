@@ -6,12 +6,12 @@ synthetic generation, no special formatting, no dates in the prose that the tool
 Regenerate it with `python -m tools.make_example`.
 
 ```console
-$ verbatim init --folder examples/team-notes
-verbatim init  examples/team-notes
+$ trueline init --folder examples/team-notes
+trueline init  examples/team-notes
   12 documents, 27 questions (23 dev, 4 sealed, split 7de8288ed0c4)
   arm C  recall@5 0.92   11/12 pass
   arm A  recall@5 0.75   9/12 pass
-  baseline stored in .verbatim/baseline.json, digest 34aad2e33f01
+  baseline stored in .trueline/baseline.json, digest 34aad2e33f01
 ```
 
 27 questions from 12 notes, and the baseline itself is not perfect: 0.92, one question the
@@ -21,8 +21,8 @@ perfect baseline can only catch a fall from perfect.
 ## Unchanged: it passes, and says why
 
 ```console
-$ verbatim gate --folder examples/team-notes
-verbatim gate  examples/team-notes
+$ trueline gate --folder examples/team-notes
+trueline gate  examples/team-notes
   baseline 2026-12-18T14:54  12 docs  digest 34aad2e33f01
   now      12 docs  digest 34aad2e33f01  (+0, -0)
 
@@ -41,8 +41,8 @@ Copy `2025-11-25 - retry policy.md` to a new dated file, so the same text is ind
 under two dates:
 
 ```console
-$ verbatim gate --folder /tmp/ex2
-verbatim gate  /tmp/ex2
+$ trueline gate --folder /tmp/ex2
+trueline gate  /tmp/ex2
   baseline 2026-12-18T14:54  12 docs  digest 34aad2e33f01
   now      13 docs  digest 9da85672056f  (+1, -0)
 

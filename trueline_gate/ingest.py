@@ -6,7 +6,7 @@ Design rules, in order of importance:
 3. Unknowns are marked as unknowns. An inferred date is tagged, never guessed silently.
 
 Usage:
-    python -m verbatim_gate.ingest --vault /path/to/vault --out corpus
+    python -m trueline_gate.ingest --vault /path/to/vault --out corpus
 """
 from __future__ import annotations
 
@@ -179,7 +179,7 @@ def ingest(vault: Path, out: Path, level: str = "L3") -> dict:
             fh.write(json.dumps(asdict(d), ensure_ascii=False) + "\n")
     for status, files in sorted(skipped.items()):
         if status == "missing:pypdf":
-            print(f"skipped {len(files)} PDFs: install the docs extra, pip install 'verbatim-gate[docs]'",
+            print(f"skipped {len(files)} PDFs: install the docs extra, pip install 'trueline-gate[docs]'",
                   file=sys.stderr)
         else:
             print(f"skipped {len(files)} file(s) ({status}): {', '.join(files[:3])}"

@@ -22,9 +22,9 @@ jobs:
       - name: The demo gate passes on the corpus it was built from, and fails on the one that moved
         run: |
           python demo/make_demo.py
-          verbatim --state .verbatim-demo init --folder demo/corpus-v1
-          verbatim --state .verbatim-demo gate --folder demo/corpus-v1
-          if verbatim --state .verbatim-demo gate --folder demo/corpus-v2; then
+          trueline --state .trueline-demo init --folder demo/corpus-v1
+          trueline --state .trueline-demo gate --folder demo/corpus-v1
+          if trueline --state .trueline-demo gate --folder demo/corpus-v2; then
             echo "the gate passed a corpus that regressed"; exit 1
           fi
 
@@ -41,15 +41,15 @@ jobs:
       - name: Synthetic vault, corpus, census
         run: |
           python -m tools.make_vault_s --notes 200 --out tests/vault-s
-          python -m verbatim_gate.ingest --vault tests/vault-s --out corpus
-          python -m verbatim_gate.census --corpus corpus --json results/census.json
+          python -m trueline_gate.ingest --vault tests/vault-s --out corpus
+          python -m trueline_gate.census --corpus corpus --json results/census.json
       - name: Every arm the runner can run
-        run: python -m verbatim_gate.matrix --corpus corpus --questions tests/vault-s-questions.yaml
+        run: python -m trueline_gate.matrix --corpus corpus --questions tests/vault-s-questions.yaml
       - name: Agentic arms against the stub model
         run: |
           python -m tools.stub_llm --port 8099 &
           sleep 1
-          VERBATIM_LLM_URL=http://127.0.0.1:8099/v1 python -m verbatim_gate.agentic --corpus corpus \
+          TRUELINE_LLM_URL=http://127.0.0.1:8099/v1 python -m trueline_gate.agentic --corpus corpus \
             --questions tests/vault-s-questions.yaml --arm G --policy llm --limit 3
       - name: Results page renders
-        run: python -m verbatim_gate.report --sample
+        run: python -m trueline_gate.report --sample

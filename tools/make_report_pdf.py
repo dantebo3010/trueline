@@ -102,7 +102,7 @@ L3T = f'{_lv["L3"]["tokens"]:,}' if "L3" in _lv else "39,580"
 doc=f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head><body>
 
 <div class="page">
-<div class="kick">Verbatim · results, 17 Dec 2026</div>
+<div class="kick">Trueline · results, 17 Dec 2026</div>
 <h1>A harness, an audit, and two negative results</h1>
 <p style="font-size:11pt;color:#f0eee9">Four of the claims this project set out to make are already published. FRESCO (Findings of EMNLP 2026) names the reranker bias toward older documents. The Fusion Tax (arXiv 2610.30612) already reports where fusion hurts, and that cheap-feature routing is not predictable enough to exploit. The corpus-shape study below is that result restated at corpus level, not a discovery. What is here is an audit that says so out loud, two negative results, and a harness that runs on any folder of notes for nothing.</p>
 <div class="panel lime"><p style="margin:0"><b>The short version.</b> Two things this project tried to fix did not work: collapsing near-identical notes to their newest member dropped recall from 0.12 to 0.08, and writing the date into the reranker's passage changed nothing at all. Two things did work: stripping conversational scaffolding recovered most of a 79% BM25 loss, and sending counting questions to a tool beats every ranking arm, 8 of 8 exact against 0.02 recall at k=5. Everything else here confirms published work, and the audit says which work.</p></div>
@@ -114,7 +114,7 @@ doc=f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></h
 <li>The fusion tax at corpus level: a replication, not a discovery.</li>
 <li>Five rules that survived replication, and what would make me wrong.</li>
 </ul>
-<div class="foot"><span>Verbatim · results</span><span>1</span></div>
+<div class="foot"><span>Trueline · results</span><span>1</span></div>
 </div>
 
 <div class="page">
@@ -125,7 +125,7 @@ doc=f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></h
 <p><b>Arms.</b> Full context, dense (bge-small), BM25 written by hand, hybrid with reciprocal rank fusion, hybrid plus a cross-encoder, and that plus recency weighting and thread collapse. Two agentic arms, filesystem tools and index-as-a-tool, run behind a one-line tool protocol with a six-turn cap.</p>
 <p><b>Answer tier.</b> No language model. An extractive answerer takes the retrieved notes, picks the sentence that best matches the question, returns it with a citation, and refuses when nothing clears a threshold. Deterministic checks score citation correctness, quote exactness by character diff, coverage, and abstention. A weak answerer on purpose: it isolates retrieval from generation and anyone can rebuild it.</p>
 <div class="panel"><p style="margin:0"><b>Why the answer tier has no model.</b> The zero-cost rule forbids paid APIs, and free hosted tiers may train on what you send them, which the owner ruled out. A local model is wired up but was not available on the build machine, so the numbers here are the extractive floor. The comparison between arms is unaffected because the answerer is identical across arms.</p></div>
-<div class="foot"><span>Verbatim · results</span><span>2</span></div>
+<div class="foot"><span>Trueline · results</span><span>2</span></div>
 </div>
 
 <div class="page">
@@ -138,7 +138,7 @@ doc=f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></h
 <h3>The answer tier, deterministic</h3>
 <table><tr><th>split</th><th>arm</th><th>n</th><th>coverage</th><th>citation</th><th>quote exact</th><th>abstain prec.</th><th>abstain rec.</th></tr>{''.join(ans)}</table>
 <p>The sealed column is the honest one: twenty questions the tuning never saw. Coverage is how often it answered at all; citation is how often the note it cited is a correct one; abstention recall is how often it refused what the vault does not contain, and it is 100% because this answerer refuses easily. That is the weakness of an extractive floor, and it is stated rather than smoothed.</p>
-<div class="foot"><span>Verbatim · results</span><span>3</span></div>
+<div class="foot"><span>Trueline · results</span><span>3</span></div>
 </div>
 
 <div class="page">
@@ -153,7 +153,7 @@ doc=f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></h
 <h3>3 · Counting fails because of the interface</h3>
 <p>Recall on the counting family is {k3.get(5,0):.2f} at k=5 and stays there through k=20, then {k3.get(50,0):.2f} at k=50, {k3.get(100,0):.2f} at k=100 and {k3.get(200,0):.2f} at k=200. {m3.get('gold_reachable_at_full_depth',0)*100:.0f}% of the needed notes are reachable at all. So the answer is mostly outside the top-k rather than missing, and the rest is a representation gap that no larger k fixes.</p>
 <div class="panel"><p style="margin:0"><b>Rule.</b> Counting questions need a tool that enumerates and filters, not a ranked list. <b>Falsifier:</b> if k=200 had fixed it, the rule would have been "retrieve deeper".</p></div>
-<div class="foot"><span>Verbatim · results</span><span>4</span></div>
+<div class="foot"><span>Trueline · results</span><span>4</span></div>
 </div>
 
 <div class="page">
@@ -169,7 +169,7 @@ doc=f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></h
 <tr><td class="k">counting tool: parse the filter, scan, count</td><td class="n">{cnt.get("exact","?")}/{cnt.get("questions","?")} exact</td></tr></table>
 <p>This is the rule from the mechanism section, tested rather than predicted. The same questions that no ranking can answer are answered exactly by a tool that does not rank at all. A tool-less agent refuses them, which is the correct behaviour and still a failure to answer.</p>
 <div class="panel lime"><p style="margin:0"><b>Rule.</b> If the question asks for a count, a set, or a comparison across everything, it is not a retrieval question. Route it to a tool that enumerates, and keep the ranking arms for questions whose answer is a passage.</p></div>
-<div class="foot"><span>Verbatim · results</span><span>5</span></div>
+<div class="foot"><span>Trueline · results</span><span>5</span></div>
 </div>
 
 <div class="page">
@@ -178,8 +178,8 @@ doc=f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></h
 <p>The Fusion Tax (arXiv 2610.30612) already reports where fusion hurts: harm concentrates off the diagonal, in the queries only one retriever covers, and in the sparse-only quadrant dense-heavy fusion hurts 87 to 95% of queries with a net loss of 0.14 to 0.37 nDCG. What this project adds is the same effect seen as a property of a corpus rather than of a query, measured on seven corpora with one property changed at a time and everything else held fixed. It is confirmatory. It is not new.</p>
 <table><tr><th>shape</th><th>dense</th><th>BM25</th><th>hybrid</th><th>fusion delta</th></tr>{''.join(shape_rows)}</table>
 <p>The answer is not note length, duplicates, or question phrasing. It is <b>how far apart the two retrievers are</b>. The two shapes where BM25 led by 0.275 are the two where fusion cost 0.175 and 0.200. Where the arms sat within 0.10 of each other, the delta ran from minus 0.05 to plus 0.125. Fusion is a compromise, and a compromise is expensive exactly when one side is clearly right.</p>
-<div class="panel lime"><p style="margin:0"><b>Diagnostic, not a finding.</b> Measure dense and BM25 on your own questions first. If one leads by more than about 0.15 recall@5, do not fuse, use the leader. Below that gap, fuse. <span class="mono">verbatim_gate/recommend.py</span> performs that measurement and prints the verdict with the gap that decided it, so a stranger gets advice rather than a table. The rule is the fusion tax restated as a check anyone can run.</p></div>
-<div class="foot"><span>Verbatim · results</span><span>5</span></div>
+<div class="panel lime"><p style="margin:0"><b>Diagnostic, not a finding.</b> Measure dense and BM25 on your own questions first. If one leads by more than about 0.15 recall@5, do not fuse, use the leader. Below that gap, fuse. <span class="mono">trueline_gate/recommend.py</span> performs that measurement and prints the verdict with the gap that decided it, so a stranger gets advice rather than a table. The rule is the fusion tax restated as a check anyone can run.</p></div>
+<div class="foot"><span>Trueline · results</span><span>5</span></div>
 </div>
 
 <div class="page">
@@ -191,7 +191,7 @@ doc=f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></h
 <p>"Hybrid is the default" is too strong. On the prose corpus hybrid led at 0.36 against 0.32 for BM25 and 0.21 for dense. On the identifier-heavy corpus all three tied at 0.17. So the defensible version is narrower: <b>do not rely on dense alone</b>, because BM25 matches identifiers that embeddings blur, and hybrid costs little. It is not "hybrid always wins".</p>
 <p>Chunking replicated only partly: neutral at 160 words on both corpora, harmful at 80 words on the prose corpus alone, where the notes are about that long. The rule that survives is "do not chunk below the length of a note", which is a smaller claim than the one I started with.</p>
 <div class="panel lime"><p style="margin:0"><b>What replication bought.</b> Two rules got narrower and one did not hold. The routing gain is real but narrower than it looked: it comes from the counting branch, not from choosing between retrievers.</p></div>
-<div class="foot"><span>Verbatim · results</span><span>6</span></div>
+<div class="foot"><span>Trueline · results</span><span>6</span></div>
 </div>
 
 <div class="page">
@@ -221,7 +221,7 @@ doc=f"""<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></h
 </ul>
 <p>Everything else is done: retrieval, the sweep, the mechanisms with their falsifiers, the cost model, the counting rule, and the deterministic answer tier.</p>
 <div class="panel lime"><p style="margin:0"><b>The one-line result.</b> This is a harness, an audit and two negative results. The two negative results are worth having: the obvious fix for a reranker's recency bias makes retrieval worse, and telling it the date does nothing. Everything else confirms published work, and the audit names it. I looked for a question in this neighbourhood that nobody has claimed and did not find one.</p></div>
-<div class="foot"><span>Verbatim · results · 17 Dec 2026</span><span>7</span></div>
+<div class="foot"><span>Trueline · results · 17 Dec 2026</span><span>7</span></div>
 </div>
 </body></html>"""
 # renumber footers by position, so adding a page cannot leave two page 5s
@@ -231,5 +231,5 @@ def _renum(m):
     _counter["n"] += 1
     return m.group(1) + f"<span>{_counter['n']}</span>" + m.group(2)
 doc = _re.sub(r'(<div class="foot"><span>[^<]*</span>)<span>\d+</span>(</div>)', _renum, doc)
-Path("/tmp/verbatim-report.html").write_text(doc, encoding="utf-8")
+Path("/tmp/trueline-report.html").write_text(doc, encoding="utf-8")
 print("html", len(doc))

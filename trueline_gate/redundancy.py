@@ -7,7 +7,7 @@ why thread collapse looked like it worked on a small set and then did not.
 This scores at the level of distinct content: gold notes are clustered by near
 duplicate, and an arm is credited once per cluster it reaches, not once per note.
 
-    python -m verbatim_gate.redundancy --corpus corpus-L1 --questions evals/questions.yaml
+    python -m trueline_gate.redundancy --corpus corpus-L1 --questions evals/questions.yaml
 """
 from __future__ import annotations
 

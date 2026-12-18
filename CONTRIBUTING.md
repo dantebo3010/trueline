@@ -9,7 +9,7 @@ not an improvement, and the project would rather hear that than have it shipped.
 ## Getting set up
 
 ```bash
-git clone https://github.com/phanindrasai27/verbatim && cd verbatim
+git clone https://github.com/phanindrasai27/trueline && cd trueline
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"     # numpy, fastembed, pypdf: what the benchmarks used
 make demo-gate              # the whole demo, three gates, no network
@@ -34,11 +34,11 @@ bare interpreter. numpy, fastembed and pypdf are optional and only widen what ru
 
 | path | what lives there |
 |---|---|
-| `verbatim_gate/regress.py` | the four verbs, the gate's decision, the diagnosis |
-| `verbatim_gate/qgen.py` | question generation by rule, the sealed split, the family caps |
-| `verbatim_gate/bm25.py` | lexical scoring: pure Python, plus a numpy path that must agree with it |
-| `verbatim_gate/dense.py` | the optional embedding arms and the content-hash cache |
-| `verbatim_gate/extract.py` | what each file format turns into |
+| `trueline_gate/regress.py` | the four verbs, the gate's decision, the diagnosis |
+| `trueline_gate/qgen.py` | question generation by rule, the sealed split, the family caps |
+| `trueline_gate/bm25.py` | lexical scoring: pure Python, plus a numpy path that must agree with it |
+| `trueline_gate/dense.py` | the optional embedding arms and the content-hash cache |
+| `trueline_gate/extract.py` | what each file format turns into |
 | `tools/make_wide.py`, `tools/show_gap.py` | the large synthetic corpus and the paired-test demonstration |
 | `docs/benchmarks.md` | where the time goes, measured |
 

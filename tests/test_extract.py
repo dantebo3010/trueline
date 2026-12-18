@@ -10,12 +10,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from verbatim_gate import extract as ex  # noqa: E402
+from trueline_gate import extract as ex  # noqa: E402
 
 
 class ExtractTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.dir = Path(tempfile.mkdtemp(prefix="verbatim-extract-"))
+        self.dir = Path(tempfile.mkdtemp(prefix="trueline-extract-"))
 
     def test_html_drops_script_and_keeps_text(self) -> None:
         p = self.dir / "a.html"

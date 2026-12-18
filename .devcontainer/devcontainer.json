@@ -1,5 +1,5 @@
 {
-  "name": "Verbatim",
+  "name": "Trueline",
   "image": "mcr.microsoft.com/devcontainers/python:3.11",
   "postCreateCommand": "pip install -r requirements.txt",
   "customizations": {
@@ -12,5 +12,5 @@
     }
   },
   "hostRequirements": { "cpus": 2, "memory": "8gb", "storage": "32gb" },
-  "remoteEnv": { "VERBATIM_LLM_URL": "http://127.0.0.1:8080/v1" }
+  "remoteEnv": { "TRUELINE_LLM_URL": "http://127.0.0.1:8080/v1" }
 }

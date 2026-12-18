@@ -6,7 +6,7 @@ is no model on this machine. The derivation uses the published two-thread CPU ra
 for 2B-class GGUF models (12 to 19 tokens per second of prompt processing, measured
 in the benchmark cited in docs/decisions.md), so it is a range, not a number.
 
-    python -m verbatim_gate.cost --corpus corpus-L1
+    python -m trueline_gate.cost --corpus corpus-L1
 """
 from __future__ import annotations
 

@@ -3,7 +3,7 @@
 Every check here is mechanical, which is the point: it cannot drift, it cannot be
 talked into a verdict, and a stranger can reproduce it.
 
-    python -m verbatim_gate.score --corpus corpus-L1 --arm D
+    python -m trueline_gate.score --corpus corpus-L1 --arm D
 """
 from __future__ import annotations
 

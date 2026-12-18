@@ -7,7 +7,7 @@ computed over a set. So compute it.
 This is the smallest honest version of that rule: parse the question into a filter,
 scan the whole corpus, return the count. No ranking, no top-k, no model.
 
-    python -m verbatim_gate.counting --corpus corpus-L1
+    python -m trueline_gate.counting --corpus corpus-L1
 """
 from __future__ import annotations
 

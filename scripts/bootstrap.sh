@@ -17,7 +17,7 @@ python -m tools.stub_llm --port 8099 &
 STUB=$!
 trap 'kill $STUB 2>/dev/null || true' EXIT
 sleep 1
-export VERBATIM_LLM_URL=http://127.0.0.1:8099/v1
+export TRUELINE_LLM_URL=http://127.0.0.1:8099/v1
 
 echo "== 4/5 every arm this machine can run"
 python -m src.matrix --corpus corpus --questions tests/vault-s-questions.yaml

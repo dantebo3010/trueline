@@ -22,13 +22,13 @@ class GateTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         subprocess.run([sys.executable, str(DEMO / "make_demo.py")], check=True,
                        stdout=subprocess.DEVNULL, cwd=ROOT)
-        cls.state = ROOT / "tests" / ".verbatim-test"
-        subprocess.run([str(ROOT / "verbatim"), "--state", str(cls.state), "init",
+        cls.state = ROOT / "tests" / ".trueline-test"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(cls.state), "init",
                         "--folder", str(DEMO / "corpus-v1"), "--force"], check=True,
                        stdout=subprocess.DEVNULL, cwd=ROOT)
 
     def gate(self, folder: str) -> int:
-        return subprocess.run([str(ROOT / "verbatim"), "--state", str(self.state), "gate",
+        return subprocess.run([str(ROOT / "trueline"), "--state", str(self.state), "gate",
                                "--folder", str(DEMO / folder)], cwd=ROOT,
                               stdout=subprocess.DEVNULL).returncode
 
@@ -44,13 +44,13 @@ class SecondShapeTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.state = ROOT / "tests" / ".verbatim-quotes"
-        subprocess.run([str(ROOT / "verbatim"), "--state", str(cls.state), "init",
+        cls.state = ROOT / "tests" / ".trueline-quotes"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(cls.state), "init",
                         "--folder", str(ROOT / "fixtures" / "quotes"), "--force"], check=True,
                        stdout=subprocess.DEVNULL, cwd=ROOT)
 
     def gate(self, folder: str) -> int:
-        return subprocess.run([str(ROOT / "verbatim"), "--state", str(self.state), "gate",
+        return subprocess.run([str(ROOT / "trueline"), "--state", str(self.state), "gate",
                                "--folder", str(ROOT / "fixtures" / folder)], cwd=ROOT,
                               stdout=subprocess.DEVNULL).returncode
 
@@ -65,13 +65,13 @@ class ReportTest(unittest.TestCase):
     """The report is built from the same gate result the terminal prints."""
 
     def test_a_failing_gate_writes_both_formats_with_the_cause_in_them(self) -> None:
-        state = ROOT / "tests" / ".verbatim-report"
-        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "init",
+        state = ROOT / "tests" / ".trueline-report"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
                         "--folder", str(DEMO / "corpus-v1"), "--force"],
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
         html_path = ROOT / "tests" / ".report.html"
         md_path = ROOT / "tests" / ".report.md"
-        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "gate",
+        r = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
                             "--folder", str(DEMO / "corpus-v2"), "--fast",
                             "--report", str(html_path)],
                            cwd=ROOT, capture_output=True, text=True)
@@ -82,12 +82,12 @@ class ReportTest(unittest.TestCase):
         self.assertIn("dedupe on ingest", html)
         self.assertIn("Paired test", html)
 
-        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "gate",
+        subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
                         "--folder", str(DEMO / "corpus-v2"), "--fast",
                         "--report", str(md_path)],
                        cwd=ROOT, capture_output=True, text=True)
         md = md_path.read_text()
-        self.assertIn("verbatim gate: failed", md)
+        self.assertIn("trueline gate: failed", md)
         self.assertIn("- cause:", md)
         self.assertIn("- fix:", md)
 
@@ -100,9 +100,9 @@ class McpServerTest(unittest.TestCase):
             import mcp  # noqa: F401
         except ImportError:
             self.skipTest("mcp is an optional extra")
-        from verbatim_gate import mcp_server
+        from trueline_gate import mcp_server
         names = set()
-        for name in ("verbatim_init", "verbatim_gate", "verbatim_explain", "verbatim_run"):
+        for name in ("trueline_init", "trueline_gate", "trueline_explain", "trueline_run"):
             self.assertTrue(hasattr(mcp_server, name), name)
             names.add(name)
         self.assertEqual(len(names), 4)
@@ -112,16 +112,16 @@ class McpServerTest(unittest.TestCase):
             import mcp  # noqa: F401
         except ImportError:
             self.skipTest("mcp is an optional extra")
-        from verbatim_gate.mcp_server import verbatim_gate as tool_gate
+        from trueline_gate.mcp_server import trueline_gate as tool_gate
 
-        state = ROOT / "tests" / ".verbatim-mcp"
-        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "init",
+        state = ROOT / "tests" / ".trueline-mcp"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
                         "--folder", str(DEMO / "corpus-v1"), "--force"],
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
         # the tool runs the CLI with these arguments; the CLI with the same arguments must
         # produce the same text, which is the claim "one code path" makes
         out = tool_gate(folder=str(DEMO / "corpus-v2"), state=str(state), fast=True)
-        cli = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "gate",
+        cli = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
                               "--folder", str(DEMO / "corpus-v2"), "--fast"],
                              cwd=ROOT, capture_output=True, text=True)
         def stable(text: str) -> list[str]:
@@ -136,11 +136,11 @@ class AnswersVerbTest(unittest.TestCase):
     """Answer-level metrics are opt-in and never on the gate's path."""
 
     def test_it_runs_without_a_model_and_says_so(self) -> None:
-        state = ROOT / "tests" / ".verbatim-answers"
-        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "init",
+        state = ROOT / "tests" / ".trueline-answers"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
                         "--folder", str(DEMO / "corpus-v1"), "--force"],
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
-        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "answers",
+        r = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "answers",
                             "--folder", str(DEMO / "corpus-v1"), "--limit", "6"],
                            cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -148,25 +148,25 @@ class AnswersVerbTest(unittest.TestCase):
         self.assertIn("not part of gate", r.stdout)
 
     def test_judging_without_a_model_refuses_with_the_variable_name(self) -> None:
-        state = ROOT / "tests" / ".verbatim-answers"
-        env = {k: v for k, v in os.environ.items() if k != "VERBATIM_LLM_URL"}
-        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "answers",
+        state = ROOT / "tests" / ".trueline-answers"
+        env = {k: v for k, v in os.environ.items() if k != "TRUELINE_LLM_URL"}
+        r = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "answers",
                             "--folder", str(DEMO / "corpus-v1"), "--limit", "2", "--judge"],
                            cwd=ROOT, capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 1)
-        self.assertIn("VERBATIM_LLM_URL", r.stdout + r.stderr)
+        self.assertIn("TRUELINE_LLM_URL", r.stdout + r.stderr)
 
 
 class ExternalRetrieverTest(unittest.TestCase):
     """A team's own retriever can be gated without replacing its index."""
 
     def test_a_perfect_retriever_passes_and_an_empty_one_fails(self) -> None:
-        state = ROOT / "tests" / ".verbatim-retriever"
-        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "init",
+        state = ROOT / "tests" / ".trueline-retriever"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
                         "--folder", str(DEMO / "corpus-v1"), "--force"],
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
         # the same corpus through a retriever that returns nothing: the gate must notice
-        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "gate",
+        r = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
                             "--folder", str(DEMO / "corpus-v1"), "--fast",
                             "--retriever", "tests.fake_retriever:make_empty"],
                            cwd=ROOT, capture_output=True, text=True)
@@ -174,11 +174,11 @@ class ExternalRetrieverTest(unittest.TestCase):
         self.assertIn("recall@5", r.stdout)
 
     def test_swapping_the_retriever_is_reported_as_a_change_of_instrument(self) -> None:
-        state = ROOT / "tests" / ".verbatim-retriever2"
-        subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "init",
+        state = ROOT / "tests" / ".trueline-retriever2"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
                         "--folder", str(DEMO / "corpus-v1"), "--force"],
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
-        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(state), "gate",
+        r = subprocess.run([str(ROOT / "trueline"), "--state", str(state), "gate",
                             "--folder", str(DEMO / "corpus-v1"), "--fast",
                             "--retriever", "tests.fake_retriever:make_empty"],
                            cwd=ROOT, capture_output=True, text=True)
@@ -190,13 +190,13 @@ class LatencyGuardTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.state = ROOT / "tests" / ".verbatim-latency"
-        subprocess.run([str(ROOT / "verbatim"), "--state", str(cls.state), "init",
+        cls.state = ROOT / "tests" / ".trueline-latency"
+        subprocess.run([str(ROOT / "trueline"), "--state", str(cls.state), "init",
                         "--folder", str(DEMO / "corpus-v1"), "--force"],
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
 
     def gate(self, *extra: str) -> tuple[int, str]:
-        r = subprocess.run([str(ROOT / "verbatim"), "--state", str(self.state), "gate",
+        r = subprocess.run([str(ROOT / "trueline"), "--state", str(self.state), "gate",
                             "--folder", str(DEMO / "corpus-v1"), "--fast", *extra],
                            cwd=ROOT, capture_output=True, text=True)
         return r.returncode, r.stdout
@@ -219,8 +219,8 @@ class BM25PathsTest(unittest.TestCase):
 
     def test_the_two_scorers_return_the_same_top_k(self) -> None:
         sys.path.insert(0, str(ROOT))
-        from verbatim_gate import bm25
-        from verbatim_gate.ingest import ingest
+        from trueline_gate import bm25
+        from trueline_gate.ingest import ingest
         import tempfile
 
         docs = {
@@ -229,7 +229,7 @@ class BM25PathsTest(unittest.TestCase):
             "c": "The ingest timeout is 45 seconds now; the queue alert is unchanged.",
             "d": "Nothing here mentions either of those words at all.",
         }
-        tmp = Path(tempfile.mkdtemp(prefix="verbatim-bm25-"))
+        tmp = Path(tempfile.mkdtemp(prefix="trueline-bm25-"))
         index = bm25.BM25(docs)
         queries = ["what is the ingest timeout", "queue alert messages", "tuning two weeks"]
         fast = [index.search(q, k=3) for q in queries]
@@ -254,20 +254,20 @@ class PairedTest(unittest.TestCase):
 
     def test_a_few_flips_are_not_evidence(self) -> None:
         sys.path.insert(0, str(ROOT))
-        from verbatim_gate.regress import paired_p
+        from trueline_gate.regress import paired_p
         self.assertGreater(paired_p(3, 0), 0.05, "3 flips out of a small set is not distinguishable from noise")
         self.assertGreater(paired_p(6, 1), 0.05)
 
     def test_enough_flips_in_one_direction_are(self) -> None:
         sys.path.insert(0, str(ROOT))
-        from verbatim_gate.regress import paired_p
+        from trueline_gate.regress import paired_p
         self.assertLess(paired_p(5, 0), 0.05)
         self.assertLess(paired_p(7, 1), 0.05)
         self.assertLess(paired_p(12, 2), 0.05)
 
     def test_recoveries_are_not_regressions(self) -> None:
         sys.path.insert(0, str(ROOT))
-        from verbatim_gate.regress import paired_p
+        from trueline_gate.regress import paired_p
         self.assertEqual(paired_p(0, 6), 1.0, "nothing broke, so there is nothing to test")
         self.assertGreater(paired_p(4, 4), 0.05, "a wash is a wash")
 
@@ -275,7 +275,7 @@ class PairedTest(unittest.TestCase):
 class RuleTest(unittest.TestCase):
     def test_every_rule_declares_its_basis(self) -> None:
         sys.path.insert(0, str(ROOT))
-        from verbatim_gate.rules import RULES
+        from trueline_gate.rules import RULES
         for name, r in RULES.items():
             self.assertIn(r["basis"], {"measured", "hypothesis", "protocol"}, name)
             self.assertTrue(r["fix"] and r["evidence"] and r["source"], name)

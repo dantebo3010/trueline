@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "verbatim-gate"
+name = "trueline-gate"
 version = "0.2.0"
 description = "A keyless regression test for retrieval: gate a corpus change in CI, name the cause, prescribe the fix."
 readme = "README.md"
@@ -40,17 +40,17 @@ mcp = ["mcp>=1.0"]
 dev = ["numpy>=1.26", "fastembed>=0.4", "pypdf>=4.0", "mcp>=1.0"]
 
 [project.scripts]
-verbatim = "verbatim_gate.cli:main"
-verbatim-mcp = "verbatim_gate.mcp_server:main"
+trueline = "trueline_gate.cli:main"
+trueline-mcp = "trueline_gate.mcp_server:main"
 
 [project.urls]
-Homepage = "https://github.com/phanindrasai27/verbatim"
-Repository = "https://github.com/phanindrasai27/verbatim"
-Issues = "https://github.com/phanindrasai27/verbatim/issues"
-Changelog = "https://github.com/phanindrasai27/verbatim/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/phanindrasai27/trueline"
+Repository = "https://github.com/phanindrasai27/trueline"
+Issues = "https://github.com/phanindrasai27/trueline/issues"
+Changelog = "https://github.com/phanindrasai27/trueline/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
-packages = ["verbatim_gate"]
+packages = ["trueline_gate"]
 
 [tool.setuptools.package-data]
-verbatim_gate = ["report_template.html"]
+trueline_gate = ["report_template.html"]

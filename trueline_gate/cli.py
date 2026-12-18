@@ -1,9 +1,9 @@
 """The whole command surface: four verbs, nothing else.
 
-    verbatim init --folder PATH      build the questions, seal a split, store a baseline
-    verbatim run  --folder PATH      the arms, the verdict, the prescription
-    verbatim gate --folder PATH      compare with the baseline, exit 1 on regression
-    verbatim explain ID              which mechanism made one question fail
+    trueline init --folder PATH      build the questions, seal a split, store a baseline
+    trueline run  --folder PATH      the arms, the verdict, the prescription
+    trueline gate --folder PATH      compare with the baseline, exit 1 on regression
+    trueline explain ID              which mechanism made one question fail
 """
 from __future__ import annotations
 
@@ -26,21 +26,21 @@ def cmd_init(a) -> int:
     res = regress.init(a.folder, limit=a.questions, state=Path(a.state), force=a.force, full=a.full,
                        retriever=retriever, retriever_name=a.retriever or "bm25")
     b, qs = res["baseline"], res["questions"]
-    print(f"verbatim init  {res['snap']['folder']}")
+    print(f"trueline init  {res['snap']['folder']}")
     print(f"  {b['docs']} documents, {b['questions']} questions "
           f"({len(b['dev'])} dev, {len(b['sealed'])} sealed, split {b['split_digest']})")
     for arm in res["scored"]:
         s = res["scored"][arm]
         print(f"  arm {arm}  recall@{b['k']} {_pct(s['recall@k'])}   {s['passed']}/{s['n']} pass")
     print(f"  baseline stored in {a.state}/baseline.json, digest {b['digest']}")
-    print("\n  next: commit the baseline, then run `verbatim gate` in CI")
+    print("\n  next: commit the baseline, then run `trueline gate` in CI")
     return 0
 
 
 def cmd_run(a) -> int:
     r = regress.run(a.folder, state=Path(a.state), k=a.k, full=a.full)
     snap, base = r["snap"], r["baseline"]
-    print(f"verbatim run  {snap['folder']}")
+    print(f"trueline run  {snap['folder']}")
     print(f"  {len(snap['docs'])} documents, {len(r['dev'])} dev questions "
           f"(baseline from {base['created'][:16]}, {base['docs']} documents)")
     print(f"\n  arm  {'interface':<14} recall@{a.k}  answer in top-{a.k}  fails")
@@ -59,7 +59,7 @@ def cmd_run(a) -> int:
     for line in r["prescription"]:
         print(f"    - {line}")
     print(f"\n  {len(base['sealed'])} sealed questions untouched; "
-          f"`verbatim gate` compares the next run against this baseline")
+          f"`trueline gate` compares the next run against this baseline")
     return 0
 
 
@@ -86,7 +86,7 @@ def cmd_gate(a) -> int:
                           "added": len(g["added"]), "removed": len(g["removed"])}, indent=2))
         return 1 if g["failed"] else 0
 
-    print(f"verbatim gate  {snap['folder']}")
+    print(f"trueline gate  {snap['folder']}")
     src = f" from {g['baseline_ref']}" if g.get("baseline_ref") else ""
     print(f"  baseline {base['created'][:16]}  {base['docs']} docs  digest {base['digest']}{src}")
     print(f"  now      {len(snap['docs'])} docs  digest {snap['digest']}  "
@@ -135,7 +135,7 @@ def cmd_gate(a) -> int:
             print(f"  auto  gating {', '.join(a for a, _ in g['arms'])}: a local embedding backend is installed")
         else:
             print("  auto  lexical only: no embedding backend installed, so the dense arms are not gated. "
-                  "`pip install 'verbatim-gate[dense]'` adds them, offline after the first download")
+                  "`pip install 'trueline-gate[dense]'` adds them, offline after the first download")
     if g["embedder"]["changed"]:
         print(f"  embedding model {g['embedder']['was']} -> {g['embedder']['now']}")
     print()
@@ -169,7 +169,7 @@ def cmd_gate(a) -> int:
         for f in g["failures"]:
             print(f"    - {f}")
     print("\n  exit 1: retrieval regressed against the stored baseline. "
-          "`verbatim explain <id>` for one question.")
+          "`trueline explain <id>` for one question.")
     return 1
 
 
@@ -200,7 +200,7 @@ def cmd_answers(a) -> int:
     if a.judge:
         from . import llm
         if not llm.available():
-            raise SystemExit("--judge needs a model: set VERBATIM_LLM_URL to an OpenAI-compatible "
+            raise SystemExit("--judge needs a model: set TRUELINE_LLM_URL to an OpenAI-compatible "
                              "endpoint. Nothing else in this tool needs one.")
         judged = []
         for _, r in rows:
@@ -220,7 +220,7 @@ def cmd_answers(a) -> int:
         print(f"  {len(rows)} dev questions, arm C, k={a.k}")
         print(f"  answered rather than refused:   {len(rows) - refused}/{len(rows)}")
         print(f"  cited the note the answer came from: {cited_gold}/{len(rows)}  ({cited_gold / total:.2f})")
-        print(f"  answer text present verbatim:   {answer_in_text}/{len(rows)}  ({answer_in_text / total:.2f})")
+        print(f"  answer text present trueline:   {answer_in_text}/{len(rows)}  ({answer_in_text / total:.2f})")
         if judged:
             yes = sum(1 for v in judged if v.startswith("yes"))
             part = sum(1 for v in judged if v.startswith("partial"))
@@ -241,7 +241,7 @@ def cmd_explain(a) -> int:
     corpus = regress.Corpus(snap["dir"])
     d = regress.diagnose(q, base, corpus, snap)
     was = base["per_question"].get(q["id"], {})
-    print(f"verbatim explain  {q['id']}")
+    print(f"trueline explain  {q['id']}")
     print(f"  question  {q['question']}")
     print(f"  answer    {q['answer'][:160]}")
     if q.get("sources"):
@@ -279,14 +279,14 @@ def _pin_hash_seed() -> None:
         return
     os.environ["PYTHONHASHSEED"] = "0"
     if sys.argv and sys.argv[0].endswith("cli.py"):
-        os.execv(sys.executable, [sys.executable, "-m", "verbatim_gate.cli", *sys.argv[1:]])
+        os.execv(sys.executable, [sys.executable, "-m", "trueline_gate.cli", *sys.argv[1:]])
     os.execv(sys.executable, [sys.executable, *sys.argv])
 
 
 def main(argv: list[str] | None = None) -> int:
     _pin_hash_seed()
-    ap = argparse.ArgumentParser(prog="verbatim", description="a regression test for retrieval")
-    ap.add_argument("--state", default=str(regress.STATE), help="where the baseline lives (default .verbatim)")
+    ap = argparse.ArgumentParser(prog="trueline", description="a regression test for retrieval")
+    ap.add_argument("--state", default=str(regress.STATE), help="where the baseline lives (default .trueline)")
     sub = ap.add_subparsers(dest="verb", required=True)
 
     p = sub.add_parser("init", help="build questions, seal a split, store a baseline")
@@ -344,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--k", type=int, default=regress.K, help="how many documents to read per question")
     p.add_argument("--limit", type=int, default=40, help="how many dev questions to answer")
     p.add_argument("--judge", action="store_true",
-                   help="also ask a model to grade the answers (needs VERBATIM_LLM_URL)")
+                   help="also ask a model to grade the answers (needs TRUELINE_LLM_URL)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_answers)
 

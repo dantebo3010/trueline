@@ -19,23 +19,23 @@ jobs:
         with:
           fetch-depth: 0          # the base branch is what the baseline comes from
       - id: gate
-        uses: phanindrasai27/verbatim@main
+        uses: phanindrasai27/trueline@main
         continue-on-error: true   # so the comment posts even when the gate fails
         with:
           folder: notes
-          state: .verbatim
-          report: verbatim-gate.md
+          state: .trueline
+          report: trueline-gate.md
       - name: Post the verdict
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file verbatim-gate.md
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file trueline-gate.md
       - name: Keep the readable page
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: verbatim-report
-          path: verbatim-gate.md
+          name: trueline-report
+          path: trueline-gate.md
       - name: Fail the job if the gate failed
         if: steps.gate.outputs.verdict == 'fail'
         run: exit 1
@@ -52,7 +52,7 @@ comment, the artifact and the exit code cannot disagree. Two formats, chosen by 
 What the comment looks like when the gate fails:
 
 ```markdown
-## ❌ verbatim gate: failed
+## ❌ trueline gate: failed
 
 `notes`
 
@@ -70,5 +70,5 @@ Paired test, arm C: 3 broke, 0 recovered of 3 changed questions, p=0.125.
 ```
 
 The numbers in that block are the demo corpus, not a mock: `make demo-gate` produces
-exactly that failure, and `verbatim gate --folder demo/corpus-v2 --report out.md` writes
+exactly that failure, and `trueline gate --folder demo/corpus-v2 --report out.md` writes
 that file.

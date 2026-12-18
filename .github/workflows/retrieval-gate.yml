@@ -19,17 +19,17 @@ jobs:
       - name: The gate passes on the corpus it was built from
         run: |
           python demo/make_demo.py
-          verbatim --state .verbatim-demo init --folder demo/corpus-v1
-          verbatim --state .verbatim-demo gate --folder demo/corpus-v1
+          trueline --state .trueline-demo init --folder demo/corpus-v1
+          trueline --state .trueline-demo gate --folder demo/corpus-v1
       - name: The gate catches the bad import and exits 1
         run: |
-          if verbatim --state .verbatim-demo gate --folder demo/corpus-v2; then
+          if trueline --state .trueline-demo gate --folder demo/corpus-v2; then
             echo "gate passed on a corpus that regressed; the gate is broken"
             exit 1
           fi
           echo "gate caught the regression, as it should"
       - name: Baseline the second corpus shape
-        run: verbatim --state fixtures/.verbatim-ci init --folder fixtures/quotes
+        run: trueline --state fixtures/.trueline-ci init --folder fixtures/quotes
       - name: The gate reads the baseline from the base branch, not from the branch under test
         run: |
           base="${GITHUB_BASE_REF:-main}"
@@ -40,7 +40,7 @@ jobs:
             exit 1
           fi
           set +e
-          out=$(verbatim --state fixtures/baseline gate --folder fixtures/quotes-imported --baseline-ref "$ref" 2>&1)
+          out=$(trueline --state fixtures/baseline gate --folder fixtures/quotes-imported --baseline-ref "$ref" 2>&1)
           code=$?
           set -e
           echo "$out"
@@ -51,7 +51,7 @@ jobs:
         uses: ./
         with:
           folder: fixtures/quotes
-          state: fixtures/.verbatim-ci
+          state: fixtures/.trueline-ci
           install: "false"
       - name: The action fails the build when it did move
         id: moved
@@ -59,7 +59,7 @@ jobs:
         continue-on-error: true
         with:
           folder: fixtures/quotes-imported
-          state: fixtures/.verbatim-ci
+          state: fixtures/.trueline-ci
           install: "false"
       - name: Assert the action failed the build
         run: test "${{ steps.moved.outcome }}" = "failure"
@@ -78,11 +78,11 @@ jobs:
         run: pip install ".[dense]"
       - name: The embedding path is fastembed, not a fallback
         run: |
-          python -c "from verbatim_gate import dense; c = dense.configured(); print('configured:', c); assert c.startswith('fastembed:'), c"
+          python -c "from trueline_gate import dense; c = dense.configured(); print('configured:', c); assert c.startswith('fastembed:'), c"
           python -c "import torch" 2>/dev/null && { echo "torch is installed; this job is not proving the fastembed path"; exit 1; } || echo "no torch on the runner"
       - name: Baseline the embedding model once, then gate against it
         run: |
           python demo/make_demo.py
-          verbatim --state .verbatim-demo init --folder demo/corpus-v1 --full
-          verbatim --state .verbatim-demo gate --folder demo/corpus-v1 --full
-          verbatim --state .verbatim-demo gate --folder demo/corpus-v2 --full || true
+          trueline --state .trueline-demo init --folder demo/corpus-v1 --full
+          trueline --state .trueline-demo gate --folder demo/corpus-v1 --full
+          trueline --state .trueline-demo gate --folder demo/corpus-v2 --full || true

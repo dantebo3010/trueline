@@ -4,7 +4,7 @@ One factor at a time, everything else held fixed. For each shape: dense, BM25 an
 hybrid on the same questions, and the fusion delta against the better single arm.
 A positive delta means fusion earned its place; negative means it cost something.
 
-    python -m verbatim_gate.shape_study --root tests/shapes
+    python -m trueline_gate.shape_study --root tests/shapes
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def main() -> None:
         corpus = Path(f"corpus-shape-{name}")
         qfile = root / f"{name}-questions.yaml"
         if not (corpus / "documents.jsonl").exists():
-            subprocess.run(["python3", "-m", "verbatim_gate.ingest", "--vault", str(vault),
+            subprocess.run(["python3", "-m", "trueline_gate.ingest", "--vault", str(vault),
                             "--out", str(corpus), "--level", "L1"], check=True,
                            stdout=subprocess.DEVNULL)
         qs = parse_questions(qfile)

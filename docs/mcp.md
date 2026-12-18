@@ -5,21 +5,21 @@ made retrieval worse. This exposes the four verbs as MCP tools so it can check b
 opens a pull request.
 
 ```bash
-pip install 'verbatim-gate[mcp]'
-verbatim-mcp          # speaks MCP over stdio
+pip install 'trueline-gate[mcp]'
+trueline-mcp          # speaks MCP over stdio
 ```
 
 Four tools, no model, no network, deterministic:
 
 | tool | what it does |
 |---|---|
-| `verbatim_init` | build the question set and store a baseline for a folder |
-| `verbatim_gate` | compare with the baseline; non-zero exit and a named cause when it got worse |
-| `verbatim_explain` | take one failing question apart: rank before, rank now, cause, fix |
-| `verbatim_run` | every arm the machine can run, one verdict, a prescription |
+| `trueline_init` | build the question set and store a baseline for a folder |
+| `trueline_gate` | compare with the baseline; non-zero exit and a named cause when it got worse |
+| `trueline_explain` | take one failing question apart: rank before, rank now, cause, fix |
+| `trueline_run` | every arm the machine can run, one verdict, a prescription |
 
 Each tool returns the CLI's own output, prefixed with one line saying whether it passed.
-The server shells out to `python -m verbatim_gate.cli`, so there is exactly one code path
+The server shells out to `python -m trueline_gate.cli`, so there is exactly one code path
 and the MCP answer is the CLI answer. It is deliberately not a second implementation.
 
 ## Client configuration
@@ -29,30 +29,30 @@ and the MCP answer is the CLI answer. It is deliberately not a second implementa
 ```json
 {
   "mcpServers": {
-    "verbatim": {
-      "command": "verbatim-mcp"
+    "trueline": {
+      "command": "trueline-mcp"
     }
   }
 }
 ```
 
-If `verbatim-mcp` is not on the PATH the client sees (a virtualenv, for example), give the
+If `trueline-mcp` is not on the PATH the client sees (a virtualenv, for example), give the
 interpreter and the module instead:
 
 ```json
 {
   "mcpServers": {
-    "verbatim": {
+    "trueline": {
       "command": "/path/to/venv/bin/python",
-      "args": ["-m", "verbatim_gate.mcp_server"]
+      "args": ["-m", "trueline_gate.mcp_server"]
     }
   }
 }
 ```
 
 **Cursor** — the same object in `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (this
-project). **Anything else that speaks stdio MCP** — the command is `verbatim-mcp`, or
-`python -m verbatim_gate.mcp_server`, and it takes no arguments and reads no environment
+project). **Anything else that speaks stdio MCP** — the command is `trueline-mcp`, or
+`python -m trueline_gate.mcp_server`, and it takes no arguments and reads no environment
 variables.
 
 ## A worked run
@@ -62,15 +62,15 @@ An agent changes the corpus, gates it, reads the failure, and asks what broke. T
 SDK, and the output below is its output:
 
 ```console
-tools: verbatim_init, verbatim_gate, verbatim_explain, verbatim_run
+tools: trueline_init, trueline_gate, trueline_explain, trueline_run
 
-$ verbatim_init demo/corpus-v1
+$ trueline_init demo/corpus-v1
 init demo/corpus-v1: passed
 
-$ verbatim_gate demo/corpus-v2      # the corpus that moved
+$ trueline_gate demo/corpus-v2      # the corpus that moved
 gate demo/corpus-v2: FAILED (exit 1)
 
-verbatim gate  demo/corpus-v2
+trueline gate  demo/corpus-v2
   baseline 2026-12-18T09:20  61 docs  digest 61b4aec97a42
   now      110 docs  digest c21d92dc7c2e  (+50, -1)
 
@@ -80,9 +80,9 @@ verbatim gate  demo/corpus-v2
 
   3 of 23 dev questions regressed, 2 causes:
 
-$ verbatim_explain q-lexical-009 --folder demo/corpus-v2
+$ trueline_explain q-lexical-009 --folder demo/corpus-v2
 
-verbatim explain  q-lexical-009
+trueline explain  q-lexical-009
   question  What did I write about legal and wants?
   answer    Log retention is 30 days, and legal wants 90.
   gold      d47be4111b3  'Log retention notes' (2024-02-27)
@@ -97,7 +97,7 @@ verbatim explain  q-lexical-009
 
 What the agent learns from that: which questions broke, the mechanism, the fix, and the
 evidence behind the fix. What it does not learn is whether the answer reads well, because
-this tool does not look at answers; `verbatim answers` is the separate verb for that, and
+this tool does not look at answers; `trueline answers` is the separate verb for that, and
 it is not exposed over MCP on purpose.
 
 ## Determinism

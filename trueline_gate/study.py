@@ -4,7 +4,7 @@ Every earlier number used whole documents, k=5, and one corpus. Those are three
 convenient choices, and a rule that only holds under convenient choices is not a
 rule. This file varies them.
 
-    python -m verbatim_gate.study --corpus corpus-L1 --questions evals/questions.yaml --name A
+    python -m trueline_gate.study --corpus corpus-L1 --questions evals/questions.yaml --name A
 """
 from __future__ import annotations
 

@@ -7,7 +7,7 @@ corpus-v2 is the same journal six weeks later, after a bad import: 50 documents
 arrived, 15 of them restatements of notes that already existed, 30 of them
 meeting notes that repeat the same words, and one note was deleted.
 
-Nothing here is anyone's notes. The point is that `verbatim gate` catches what the
+Nothing here is anyone's notes. The point is that `trueline gate` catches what the
 import did, names the mechanism, and exits non-zero before a user notices.
 
     python demo/make_demo.py

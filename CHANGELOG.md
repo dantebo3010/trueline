@@ -21,7 +21,7 @@ included; a 466-note vault goes from 21 questions to 97 (78 dev).
 ### Dense arms are the default when the machine can run them
 `gate` gates every arm the machine can run (lexical, dense, hybrid with fastembed
 installed) and prints which it chose. `--fast` forces lexical, `--full` forces dense.
-Embeddings are cached by content hash in `.verbatim/embeddings.json`: a 466-note vault
+Embeddings are cached by content hash in `.trueline/embeddings.json`: a 466-note vault
 went from 49.6s to 24.9s cold and 0.86s warm, the demo corpus from 3.66s to 2.06s cold and
 0.97s warm.
 
@@ -45,7 +45,7 @@ minutes. It would have bought a fraction of a second and added recall risk to th
 the tool exists to measure.
 
 ### An MCP server, so an agent can gate its own change
-The four verbs are MCP tools over stdio (`pip install 'verbatim-gate[mcp]'`, `verbatim-mcp`),
+The four verbs are MCP tools over stdio (`pip install 'trueline-gate[mcp]'`, `trueline-mcp`),
 each running the CLI as a subprocess so there is one code path and the MCP answer is the CLI
 answer. A test asserts that equality. The worked run in `docs/mcp.md` is
 `python -m tools.mcp_demo`: gate fails on the moved corpus, explain names the mechanism and
@@ -63,9 +63,9 @@ LangChain and LlamaIndex that import neither. Swapping the retriever is reported
 of instrument and fails, because a drop against a different retriever is not a regression.
 
 ### Answer quality, opt-in and separate
-`verbatim answers` reports, with no model, how many questions were answered rather than
+`trueline answers` reports, with no model, how many questions were answered rather than
 refused, how many cited the note the answer came from, and how many contained the expected
-answer verbatim. `--judge` adds a model and refuses to run without `VERBATIM_LLM_URL`. The
+answer verbatim. `--judge` adds a model and refuses to run without `TRUELINE_LLM_URL`. The
 gate never calls it.
 
 ### Corpus and packaging

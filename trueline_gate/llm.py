@@ -6,7 +6,7 @@ Nothing in this file contacts a paid service, and no API key is required when
 the endpoint is local.
 
     llama-server -m models/gemma-4-e2b-q4.gguf -c 8192 -t 2 --port 8080
-    export VERBATIM_LLM_URL=http://127.0.0.1:8080/v1
+    export TRUELINE_LLM_URL=http://127.0.0.1:8080/v1
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import time
 import urllib.error
 import urllib.request
 
-BASE_URL = os.environ.get("VERBATIM_LLM_URL", "http://127.0.0.1:8080/v1")
+BASE_URL = os.environ.get("TRUELINE_LLM_URL", "http://127.0.0.1:8080/v1")
 MODEL = os.environ.get("VERBATIM_LLM_MODEL", "local")
 TIMEOUT = int(os.environ.get("VERBATIM_LLM_TIMEOUT", "300"))
 
@@ -50,7 +50,7 @@ def chat(messages: list[dict], temperature: float = 0.0, max_tokens: int = 400,
             last = exc
             time.sleep(2 * (attempt + 1))
     raise LLMError(f"local model unreachable at {BASE_URL}: {last}. "
-                   "Start llama-server or ollama, or set VERBATIM_LLM_URL.")
+                   "Start llama-server or ollama, or set TRUELINE_LLM_URL.")
 
 
 def available() -> bool:

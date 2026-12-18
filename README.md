@@ -1,13 +1,23 @@
-# verbatim
+# trueline
 
-[![test](https://github.com/phanindrasai27/verbatim/actions/workflows/test.yml/badge.svg)](https://github.com/phanindrasai27/verbatim/actions/workflows/test.yml)
-[![retrieval gate](https://github.com/phanindrasai27/verbatim/actions/workflows/retrieval-gate.yml/badge.svg)](https://github.com/phanindrasai27/verbatim/actions/workflows/retrieval-gate.yml)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://github.com/phanindrasai27/verbatim/blob/main/pyproject.toml)
-[![no dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)](https://github.com/phanindrasai27/verbatim/blob/main/pyproject.toml)
+[![test](https://github.com/phanindrasai27/trueline/actions/workflows/test.yml/badge.svg)](https://github.com/phanindrasai27/trueline/actions/workflows/test.yml)
+[![retrieval gate](https://github.com/phanindrasai27/trueline/actions/workflows/retrieval-gate.yml/badge.svg)](https://github.com/phanindrasai27/trueline/actions/workflows/retrieval-gate.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://github.com/phanindrasai27/trueline/blob/main/pyproject.toml)
+[![no dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)](https://github.com/phanindrasai27/trueline/blob/main/pyproject.toml)
 
 You change a chunker, re-import a folder, or add a week of meeting notes, and search gets quietly worse. No error, no failing test, nothing in the logs. The first you hear about it is someone who could not find a note they know exists.
 
-**verbatim answers "did my last change make retrieval worse", not "how good is my retrieval".** It records a baseline of the questions your corpus can answer, re-runs the same questions on every change, and exits 1 with the cause and the fix when one stops working. No key, no model, no network.
+**Trueline answers "did my last change make retrieval worse", not "how good is my retrieval".** It records a baseline of the questions your corpus can answer, re-runs the same questions on every change, and exits 1 with the cause and the fix when one stops working. No key, no model, no network.
+
+```bash
+pip install trueline-gate        # the package is trueline-gate; the command is trueline
+```
+
+Note the package name: **`trueline-gate`, not `trueline`**. There is an unrelated, dormant
+`trueline` package on PyPI (a spec-driven-development tool for Claude Code), and
+`pip install trueline` gets you that one. The command it puts on your PATH is also called
+`trueline`, which is exactly how people end up confused; see
+[the troubleshooting note](#pip-install-trueline-installed-something-else).
 
 ## Why a percentage threshold is not enough
 
@@ -31,10 +41,10 @@ The corpus generator behind that example is in the repo (`tools/make_wide.py`): 
 ## Four commands
 
 ```console
-$ verbatim init --folder notes          # build the question set, store a baseline
-$ verbatim gate --folder notes          # compare, name the cause, exit 1 on a regression
-$ verbatim explain q-lexical-009 --folder notes
-$ verbatim run --folder notes           # every arm this machine can run, one verdict
+$ trueline init --folder notes          # build the question set, store a baseline
+$ trueline gate --folder notes          # compare, name the cause, exit 1 on a regression
+$ trueline explain q-lexical-009 --folder notes
+$ trueline run --folder notes           # every arm this machine can run, one verdict
 ```
 
 Or the whole demo from a bare clone, with nothing installed but Python 3.10 and up:
@@ -45,7 +55,7 @@ $ make demo-gate
 
 ## What it does not do
 
-It does not look at answers. Every verdict is about retrieval: whether the note that answers a question still comes back in the top five. `verbatim answers` is a separate verb for answer quality, and no verdict depends on it. It does not need a model, and it will not tell you a corpus is *good*, only that a change did or did not make it worse.
+It does not look at answers. Every verdict is about retrieval: whether the note that answers a question still comes back in the top five. `trueline answers` is a separate verb for answer quality, and no verdict depends on it. It does not need a model, and it will not tell you a corpus is *good*, only that a change did or did not make it worse.
 
 ## Let the agent gate itself
 
@@ -54,8 +64,8 @@ whether that made retrieval worse. So the four verbs are MCP tools, and an agent
 before it opens a pull request.
 
 ```bash
-pip install 'verbatim-gate[mcp]'
-verbatim-mcp          # MCP over stdio, four tools, no model
+pip install 'trueline-gate[mcp]'
+trueline-mcp          # MCP over stdio, four tools, no model
 ```
 
 Each tool shells out to the same CLI, so the MCP answer is the CLI answer; there is no
@@ -67,8 +77,8 @@ real server over stdio with the real client SDK.
 ## The verdict where the reviewer is
 
 ```bash
-verbatim gate --folder notes --report gate.md     # a pull request comment
-verbatim gate --folder notes --report gate.html   # a dark page, one file, no scripts
+trueline gate --folder notes --report gate.md     # a pull request comment
+trueline gate --folder notes --report gate.html   # a dark page, one file, no scripts
 ```
 
 Both are written from the same run as the terminal output, so they cannot disagree. The
@@ -95,17 +105,17 @@ Full-arm numbers, on a synthetic 174-note corpus with 24 ground-truth questions,
 Four steps, no key:
 
 ```bash
-pip install "verbatim-gate[docs]"     # the [docs] extra adds pypdf, for PDF input only
-verbatim --state .verbatim init --folder ~/notes
-git add .verbatim && git commit -m "retrieval baseline"
-verbatim --state .verbatim gate --folder ~/notes     # exits 1 when it regressed
+pip install "trueline-gate[docs]"     # the [docs] extra adds pypdf, for PDF input only
+trueline --state .trueline init --folder ~/notes
+git add .trueline && git commit -m "retrieval baseline"
+trueline --state .trueline gate --folder ~/notes     # exits 1 when it regressed
 ```
 
 It reads Markdown, plain text, HTML, `.docx` and PDF; HTML and docx are parsed with the standard library, PDF needs the extra. The folder can be anything you keep notes or documents in, not just an Obsidian vault.
 
 Two things to know before you trust it on your own corpus:
 
-- Commit `.verbatim/` with the corpus. The comparison only means something if the baseline is stored next to the notes it was built from. In CI the action reads the baseline from the base branch, so a pull request is compared against what is on `main`, not against a baseline the branch just regenerated.
+- Commit `.trueline/` with the corpus. The comparison only means something if the baseline is stored next to the notes it was built from. In CI the action reads the baseline from the base branch, so a pull request is compared against what is on `main`, not against a baseline the branch just regenerated.
 - On a small corpus, dumping every note into the context window is genuinely strong, and the gate will say so: on a seven-note folder, full-context scores 0.71 against BM25's 1.00. The arms separate as the corpus grows past what fits in a prompt, which is the case the tool exists for.
 
 If your corpus is very small or very uniform, `init` may produce few questions (it derives them from the notes, and a folder of near-identical notes yields few distinct ones). That is not a failure, it is the tool telling you there is little to test. The README does not pretend there is a way around it.
@@ -116,7 +126,7 @@ Read this before you rely on it.
 
 - It scores **retrieval**, not answers. The questions are generated by rule, so a passing gate says the right notes still surface, not that a generated answer would be good.
 - The default gates **every arm the machine can run**, which is lexical plus dense and hybrid when an embedding backend is installed, and lexical alone with a printed note when it is not. On a machine without one, a regression that only hurts the dense path still passes.
-- **The dense arms cost time, not money.** Measured here: the demo corpus (61 notes) gates in 0.63s lexical and 2.06s with the dense arms on a cold cache, 0.97s warm. A 466-note vault gates in 0.60s lexical, 24.9s cold and 0.86s warm. Vectors are cached by content hash in `.verbatim/embeddings.json`, so a gate that re-runs on an unchanged corpus embeds nothing; the first run on a new corpus pays the embedding cost once. The cache is a single JSON file, which is fine at a few thousand notes and is the thing to replace first at ten thousand.
+- **The dense arms cost time, not money.** Measured here: the demo corpus (61 notes) gates in 0.63s lexical and 2.06s with the dense arms on a cold cache, 0.97s warm. A 466-note vault gates in 0.60s lexical, 24.9s cold and 0.86s warm. Vectors are cached by content hash in `.trueline/embeddings.json`, so a gate that re-runs on an unchanged corpus embeds nothing; the first run on a new corpus pays the embedding cost once. The cache is a single JSON file, which is fine at a few thousand notes and is the thing to replace first at ten thousand.
 - The decision is a **paired per-question test**: questions that changed state are treated as coin flips under the null (McNemar's exact test, alpha 0.05), so the gate asks whether the change is distinguishable from noise on the same questions. A 5% aggregate drop is kept as a second guard. The question set scales with the corpus: 40 questions up to a hundred documents, then half the document count, capped at a thousand, so a 466-note vault gets 97 questions where it used to get 21. On the demo and fixture corpora the two guards agree, because they are small: three flips out of 23 is p=0.125 and the aggregate is what fires. On the wide synthetic corpus the paired test earns its place, and `python -m tools.show_gap` reproduces it: seven of 205 dev questions break, recall drops 4.0%, which is under the 5% tolerance, and the paired test fails the gate at p=0.008.
 - It says nothing about **latency, cost, or memory**.
 - Counting questions are answered by **arithmetic** over the corpus, so when the corpus grows the counts move. The gate distinguishes a count that moved because documents were added from one that moved for another reason, and only the second fails the build.
@@ -131,8 +141,8 @@ Retrieval is what the gate decides. Whether the answer *reads* well is a differe
 question, and it is a separate verb that the gate never calls:
 
 ```bash
-verbatim answers --folder notes --limit 40          # no model, no key
-verbatim answers --folder notes --judge             # needs VERBATIM_LLM_URL
+trueline answers --folder notes --limit 40          # no model, no key
+trueline answers --folder notes --judge             # needs TRUELINE_LLM_URL
 ```
 
 Without a model it reports three numbers from the retrieved context: how many questions it
@@ -142,11 +152,11 @@ contained the expected answer verbatim. On the demo corpus, twelve dev questions
 ```console
   answered rather than refused:   4/12
   cited the note the answer came from: 4/12  (0.33)
-  answer text present verbatim:   4/12  (0.33)
+  answer text present trueline:   4/12  (0.33)
 ```
 
 `--judge` adds a model grading each answer against its context, and refuses to run without
-`VERBATIM_LLM_URL` set, naming the variable. That refusal is the point: the no-key promise
+`TRUELINE_LLM_URL` set, naming the variable. That refusal is the point: the no-key promise
 belongs to the gate, and nothing in `init`, `run`, `gate` or `explain` can reach a model.
 
 ## Gate your own retriever
@@ -155,8 +165,8 @@ The built-in BM25 is the fast path, not the point. If you already have an index,
 gate at it and keep the diagnosis:
 
 ```bash
-verbatim init --folder notes --retriever mypkg.index:make_retriever
-verbatim gate --folder notes --retriever mypkg.index:make_retriever
+trueline init --folder notes --retriever mypkg.index:make_retriever
+trueline gate --folder notes --retriever mypkg.index:make_retriever
 ```
 
 `module:factory` is imported and called once; it returns any object with
@@ -168,7 +178,7 @@ Two adapters are included, and neither adds a dependency: they take an object yo
 have and duck-type it.
 
 ```python
-from verbatim_gate.retrievers import from_langchain, from_llamaindex
+from trueline_gate.retrievers import from_langchain, from_llamaindex
 
 # LangChain: anything with invoke() or get_relevant_documents()
 # the id mapping is yours, because LangChain returns documents, not ids
@@ -190,7 +200,7 @@ The baseline records the median retrieval time per question, and every gate prin
 ratio. It is reported, not enforced, unless you ask:
 
 ```bash
-verbatim gate --folder notes --latency-factor 3     # fail when the median triples
+trueline gate --folder notes --latency-factor 3     # fail when the median triples
 ```
 
 The default is advisory because timing on a shared runner is noisy, and a check that flaps
@@ -205,8 +215,8 @@ twenty-five times that spread, which is where the recommendation comes from.
 Real output, from the command `make demo-gate` runs:
 
 ```console
-$ verbatim --state .verbatim-demo gate --folder demo/corpus-v2
-verbatim gate  demo/corpus-v2
+$ trueline --state .trueline-demo gate --folder demo/corpus-v2
+trueline gate  demo/corpus-v2
   baseline 2026-12-18T12:06  61 docs  digest 61b4aec97a42
   now      110 docs  digest c21d92dc7c2e  (+50, -1)
 
@@ -225,14 +235,14 @@ verbatim gate  demo/corpus-v2
     fix: dedupe on ingest, keeping the newest copy of a near-identical note
     basis: measured (docs/writeup.md, the thread-collapse negative result)
 
-  exit 1: retrieval regressed against the stored baseline. `verbatim explain <id>` for one question.
+  exit 1: retrieval regressed against the stored baseline. `trueline explain <id>` for one question.
 ```
 
 And one question taken apart:
 
 ```console
-$ verbatim --state .verbatim-demo explain q-lexical-009 --folder demo/corpus-v2
-verbatim explain  q-lexical-009
+$ trueline --state .trueline-demo explain q-lexical-009 --folder demo/corpus-v2
+trueline explain  q-lexical-009
   question  What did I write about legal and wants?
   answer    Log retention is 30 days, and legal wants 90.
   gold      d47be4111b3  'Log retention notes' (2024-02-27)
@@ -257,8 +267,8 @@ verbatim explain  q-lexical-009
 
 ```bash
 python demo/make_demo.py
-verbatim --state demo/.verbatim init --folder demo/corpus-v1
-verbatim --state demo/.verbatim gate --folder demo/corpus-v2   # exits 1
+trueline --state demo/.trueline init --folder demo/corpus-v1
+trueline --state demo/.trueline gate --folder demo/corpus-v2   # exits 1
 ```
 
 `make demo-gate` is those commands plus the passing gate in between, with `--force` so it can be run twice.
@@ -280,7 +290,7 @@ Some commits in the history have red runs. They are the commits that were being 
 On a branch the checkout contains the corpus change. If the branch also carries a regenerated baseline, the gate compares the new corpus against itself and passes, which is the tool failing in its primary use case. So the baseline has to come from the branch the change is going into:
 
 ```bash
-verbatim gate --folder notes --baseline-ref origin/main
+trueline gate --folder notes --baseline-ref origin/main
 ```
 
 `tests/test_pr_baseline.py` builds a real repository with a main branch and a pull-request branch that moved the corpus and the baseline together, and asserts both halves: against its own baseline the gate passes, and against `main` it fails. The action passes `origin/<base branch>` automatically on pull requests.
@@ -303,12 +313,12 @@ number rather than an adjective:
 | `fixtures/quotes` (a second shape: short notes, no dates in prose) | 24 | 17 | 11 / 6 |
 
 `python -m tools.make_formats` regenerates the first three from a fixed seed; the numbers
-above are what `verbatim init --folder <fixture>` prints. Code files over 400 KB are
+above are what `trueline init --folder <fixture>` prints. Code files over 400 KB are
 reported as too big rather than indexed, because generated and minified files add noise
 rather than evidence.
 
 ```bash
-pip install "verbatim-gate[docs]"     # pypdf, for PDF only
+pip install "trueline-gate[docs]"     # pypdf, for PDF only
 ```
 
 When it is missing, the PDFs are skipped with one line naming the install, not a traceback and not silence. Extraction quality is measured rather than assumed, against `pdftotext` as the reference:
@@ -389,10 +399,10 @@ It does not run the dense, hybrid or rerank arms: they need a local embedding mo
 - uses: actions/checkout@v4
 - uses: actions/setup-python@v5
   with: { python-version: "3.11" }
-- uses: your-org/verbatim@v1
+- uses: your-org/trueline@v1
   with:
     folder: notes          # what to index
-    state: .verbatim       # where the baseline lives, committed
+    state: .trueline       # where the baseline lives, committed
     tolerance: "0.05"      # how much recall may drop before it fails
     fail-on-regression: "true"
 ```
@@ -410,9 +420,9 @@ An embedding-model swap is caught by fingerprint even then: `init` records the c
 For that, `--full` adds the dense and hybrid arms, which needs a model:
 
 ```bash
-pip install "verbatim-gate[dense]"     # fastembed: onnxruntime, no torch, ~130 MB model
-verbatim init --folder notes --full    # once, on the model you trust
-verbatim gate --folder notes --full    # in the second job
+pip install "trueline-gate[dense]"     # fastembed: onnxruntime, no torch, ~130 MB model
+trueline init --folder notes --full    # once, on the model you trust
+trueline gate --folder notes --full    # in the second job
 ```
 
 Measured here: the dense arms take 1.3 s to index 61 notes and about 2 s for 110, and the model load is 0.6 s. With `fastembed` on a cold runner, the install and the model download are the cost, roughly 30 to 60 seconds, which is why it is a separate job on pull requests rather than a step on every push. The workflow in `.github/workflows/retrieval-gate.yml` has both jobs.
@@ -423,7 +433,7 @@ Measured here: the dense arms take 1.3 s to index 61 notes and about 2 s for 110
 
 ## How the questions are made
 
-No model writes the questions, because a question whose answer a model also wrote is not a test of retrieval. `verbatim_gate/qgen.py` derives five families from the corpus by rule:
+No model writes the questions, because a question whose answer a model also wrote is not a test of retrieval. `trueline_gate/qgen.py` derives five families from the corpus by rule:
 
 - **identifier**: a reference number in a note, asked by the noun in front of it
 - **lexical**: the note's most distinctive sentence, asked as "what did I write about X"
@@ -439,6 +449,21 @@ The sealed slice is chosen by hash and never scored by `gate`, so the number you
 against their own docs rather than their launch posts: which of those tools build a
 question set without a model, which gate a stored baseline from CI, which name a cause, and
 what this one does that they do not. It also says plainly what this will never catch.
+
+## pip install trueline installed something else
+
+That is the other project. `trueline` on PyPI is a dormant spec-driven-development tool for
+Claude Code, published since July 2026, and it also ships a `trueline` command. This package
+is **`trueline-gate`**:
+
+```bash
+pip uninstall trueline
+pip install trueline-gate
+trueline --version
+```
+
+If `trueline --version` prints a version and `trueline gate --help` lists the gate, you have
+the right one. If it offers to initialise a spec directory, you have the other one.
 
 ## What this is not
 

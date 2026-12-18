@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from verbatim_gate import regress  # noqa: E402
+from trueline_gate import regress  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = Path("/tmp/scale-bench")

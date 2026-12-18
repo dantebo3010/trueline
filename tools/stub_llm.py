@@ -6,7 +6,7 @@ answers with a citation. That makes the whole pipeline testable in CI, and it is
 the fixture a contributor sees before spending two gigabytes on a model.
 
     python -m tools.stub_llm --port 8099 &
-    export VERBATIM_LLM_URL=http://127.0.0.1:8099/v1
+    export TRUELINE_LLM_URL=http://127.0.0.1:8099/v1
 """
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 
 Four constraints came from the owner before day one, and each one changed the build.
 
-1. The name is Verbatim.
+1. The name is Trueline.
 2. The repo stays private until it is built and he is sure of it. Nothing from his vault leaves the machine at any stage.
 3. It must cost him nothing.
 4. It must be built so other people want to fork it and run it on their own notes.
@@ -12,7 +12,7 @@ Four constraints came from the owner before day one, and each one changed the bu
 | Layer | Choice | Why | Cost |
 |---|---|---|---|
 | Embeddings | `BAAI/bge-small-en-v1.5`, 384 dims, CPU | 130 MB, fast on two cores, good enough to rank a few hundred notes | $0 |
-| Lexical | BM25 in `verbatim_gate/bm25.py`, 40 lines | no dependency, inspectable, and it is the arm that wins on names and dates | $0 |
+| Lexical | BM25 in `trueline_gate/bm25.py`, 40 lines | no dependency, inspectable, and it is the arm that wins on names and dates | $0 |
 | Fusion | reciprocal rank fusion, k=60 | standard, one function | $0 |
 | Rerank | `cross-encoder/ms-marco-MiniLM-L-6-v2`, CPU | 90 MB, ~30 pairs/sec on two cores | $0 |
 | Vector store | numpy dot product | a few hundred vectors do not need an index | $0 |
@@ -20,7 +20,7 @@ Four constraints came from the owner before day one, and each one changed the bu
 | Hosting | GitHub Codespaces, private repo | he has no personal laptop; a browser is enough | $0 within the GitHub Free quota |
 | Data | never leaves the machine | no hosted API sees a single note | $0 |
 
-**Rejected: free-tier hosted APIs.** They exist. The Gemini API free tier covers Flash and Flash-Lite models at zero cost per token as of December 2026. But free-tier content may be used to improve the provider's products, which is a direct conflict with "nothing of his personal data may leave". A fork can point `VERBATIM_LLM_URL` at any OpenAI-compatible endpoint, paid or free, but the default has to be local.
+**Rejected: free-tier hosted APIs.** They exist. The Gemini API free tier covers Flash and Flash-Lite models at zero cost per token as of December 2026. But free-tier content may be used to improve the provider's products, which is a direct conflict with "nothing of his personal data may leave". A fork can point `TRUELINE_LLM_URL` at any OpenAI-compatible endpoint, paid or free, but the default has to be local.
 
 **Rejected: GitHub Models.** Retired on 30 July 2026, so it is not an option at all.
 

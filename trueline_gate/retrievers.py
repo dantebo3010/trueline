@@ -4,7 +4,7 @@ The gate scores whatever answers `search(query, k)` and returns `(doc_id, score)
 That is the whole interface, and it is what the LangChain and LlamaIndex adapters below
 produce, so a team can point this at their own index without replacing it.
 
-    verbatim gate --folder notes --retriever mymodule:make_retriever
+    trueline gate --folder notes --retriever mymodule:make_retriever
 
 The factory is imported and called once; it may return anything with a `search` method.
 Nothing here imports LangChain or LlamaIndex: the adapters take an object and duck-type

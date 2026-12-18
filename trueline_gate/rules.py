@@ -67,7 +67,7 @@ RULES: dict[str, dict] = {
         "source": "none: this is a rule about when to trust the baseline",
     },
     "note removed": {
-        "fix": "restore the note, or retire the question with `verbatim init --force`",
+        "fix": "restore the note, or retire the question with `trueline init --force`",
         "basis": "protocol",
         "evidence": "the note the question was written from is not in the corpus any more",
         "source": "none",

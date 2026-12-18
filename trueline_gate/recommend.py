@@ -3,7 +3,7 @@
 Runs the arms that need no model, then says which stack to use and why, in one
 sentence, with the number that decided it.
 
-    python -m verbatim_gate.recommend --corpus corpus-mynotes --questions evals/questions-mynotes.yaml
+    python -m trueline_gate.recommend --corpus corpus-mynotes --questions evals/questions-mynotes.yaml
 """
 from __future__ import annotations
 
