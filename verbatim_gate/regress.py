@@ -299,8 +299,17 @@ def _prescription(dev_qs: list[dict], fast: dict, corpus: Corpus, snap: dict) ->
 # ----------------------------------------------------------------------- gate
 
 def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERANCE,
-         full: bool = False, baseline_ref: str | None = None, sample: int = 0,
+         full: bool | None = None, baseline_ref: str | None = None, sample: int = 0,
          alpha: float = ALPHA) -> dict:
+    """Gate a folder against a stored baseline.
+
+    `full=None` means auto: gate every arm the machine can actually run, which is the
+    honest default. An installed embedding backend is local and keyless (fastembed), so
+    the dense arms cost time, not credentials. `full=False` is the fast path.
+    """
+    auto = full is None
+    if auto:
+        full = dense.available()
     if baseline_ref:
         questions, baseline = load_from_ref(baseline_ref, state)
     else:
@@ -414,7 +423,7 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
     same_corpus = baseline.get("digest") == snap["digest"]
     headroom = baseline["arms"].get("C", {}).get("recall@k", 0.0)
     return {"snap": snap, "baseline": baseline, "deltas": deltas, "regressed": regressed,
-            "paired": paired, "alpha": alpha,
+            "paired": paired, "alpha": alpha, "auto": auto,
             "explained_drift": explained, "headroom": headroom, "sampled": bool(sample),
             "baseline_ref": baseline_ref, "same_corpus": same_corpus,
             "diagnoses": diagnoses, "causes": causes, "added": added, "removed": removed,

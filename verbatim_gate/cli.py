@@ -61,7 +61,8 @@ def cmd_run(a) -> int:
 
 
 def cmd_gate(a) -> int:
-    g = regress.gate(a.folder, state=Path(a.state), k=a.k, tolerance=a.tolerance, full=a.full,
+    full = True if a.full else (False if a.fast else None)
+    g = regress.gate(a.folder, state=Path(a.state), k=a.k, tolerance=a.tolerance, full=full,
                      baseline_ref=a.baseline_ref, sample=a.sample, alpha=a.alpha)
     snap, base = g["snap"], g["baseline"]
     if a.json:
@@ -107,6 +108,12 @@ def cmd_gate(a) -> int:
               "On a pull request pass --baseline-ref <base branch>.")
     if g["dense_note"]:
         print(f"  {g['dense_note']}")
+    if g.get("auto"):
+        if len(g["arms"]) > 1:
+            print(f"  auto  gating {', '.join(a for a, _ in g['arms'])}: a local embedding backend is installed")
+        else:
+            print("  auto  lexical only: no embedding backend installed, so the dense arms are not gated. "
+                  "`pip install 'verbatim-gate[dense]'` adds them, offline after the first download")
     if g["embedder"]["changed"]:
         print(f"  embedding model {g['embedder']['was']} -> {g['embedder']['now']}")
     print()
@@ -227,7 +234,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--alpha", type=float, default=regress.ALPHA,
                    help="the paired test: significance for a per-question change to count as real")
     p.add_argument("--full", action="store_true",
-                   help="also gate the dense and hybrid arms (needs the dense extra)")
+                   help="gate the dense and hybrid arms; this is the default when a local "
+                        "embedding backend is installed")
+    p.add_argument("--fast", action="store_true",
+                   help="lexical only, for a per-push check that must stay quick")
     p.add_argument("--baseline-ref", default=None,
                    help="read the baseline and questions from this git ref, e.g. origin/main; "
                         "required on a pull request, or the branch is compared with itself")
