@@ -41,3 +41,27 @@ Two things, and neither is a moat:
 ## Who should use it
 
 Someone with a folder of notes or documents and a search box over it, who has already been surprised by a bad answer after an import. Not a team with a hosted eval platform and a golden set: they have this covered.
+
+## What changed since this was written
+
+Two things moved after the table above was put together, and both are measured in this
+repo rather than asserted:
+
+- **The decision is a paired test, not only a threshold.** `gate` runs McNemar's exact test
+  on the questions that changed state and keeps the 5% aggregate drop as a second guard.
+  On the wide synthetic corpus a change that breaks seven of 205 dev questions, recall
+  down 4.0%, passes the percentage guard and fails the paired test at p=0.008
+  (`python -m tools.show_gap`). Among the tools in the table, the ones that gate on a
+  stored baseline use a floor or a drop threshold; the ones with statistics use them to
+  compare experiments rather than to decide a build.
+- **Scale is measured, not claimed.** A quadratic set rebuild made a 50,000 document gate
+  take minutes; with that fixed, an inverted index plus numpy scoring, and an incremental
+  manifest, the same gate is 9.4s cold and 5.4s warm on one vCPU (`docs/benchmarks.md`).
+  An approximate vector index was built, measured and deliberately not shipped: the exact
+  scan is 6.5 ms per query at 50,000 vectors, which is not where the time goes.
+
+The honest gap that remains: everything here is about **retrieval**, and none of it looks
+at whether an answer reads well. The tools in the table are mostly about that second
+question. They are complements, not substitutes, and this repo says so in its own limits
+section rather than implying otherwise.
+
