@@ -48,7 +48,6 @@ The corpus generator behind that example is in the repo (`tools/make_wide.py`): 
 ```console
 $ trueline init --folder notes          # build the question set, store a baseline
 $ trueline gate --folder notes          # compare, name the cause, exit 1 on a regression
-$ trueline explain q-lexical-009 --folder notes
 $ trueline run --folder notes           # every arm this machine can run, one verdict
 ```
 
@@ -57,6 +56,10 @@ Or the whole demo from a bare clone, with nothing installed but Python 3.10 and 
 ```console
 $ make demo-gate
 ```
+
+When a question breaks, the gate prints its id, and `trueline explain <id> --folder notes`
+takes that one apart. The ids are derived from your corpus, so the id to paste is the one
+the gate printed rather than one from this page.
 
 ## What it does not do
 
@@ -82,6 +85,7 @@ real server over stdio with the real client SDK.
 ## The verdict where the reviewer is
 
 ```bash
+trueline init --folder notes
 trueline gate --folder notes --report gate.md     # a pull request comment
 trueline gate --folder notes --report gate.html   # a dark page, one file, no scripts
 ```
@@ -115,8 +119,8 @@ Four steps, no key:
 ```bash
 pip install ".[docs]"     # the [docs] extra adds pypdf, for PDF input only
 trueline --state .trueline init --folder ~/notes
-git add .trueline && git commit -m "retrieval baseline"
 trueline --state .trueline gate --folder ~/notes     # exits 1 when it regressed
+git add .trueline && git commit -m "retrieval baseline"
 ```
 
 It reads Markdown, plain text, HTML, `.docx` and PDF; HTML and docx are parsed with the standard library, PDF needs the extra. The folder can be anything you keep notes or documents in, not just an Obsidian vault.
@@ -149,8 +153,8 @@ Retrieval is what the gate decides. Whether the answer *reads* well is a differe
 question, and it is a separate verb that the gate never calls:
 
 ```bash
+trueline init --folder notes
 trueline answers --folder notes --limit 40          # no model, no key
-trueline answers --folder notes --judge             # needs TRUELINE_LLM_URL
 ```
 
 Without a model it reports three numbers from the retrieved context: how many questions it
@@ -208,6 +212,7 @@ The baseline records the median retrieval time per question, and every gate prin
 ratio. It is reported, not enforced, unless you ask:
 
 ```bash
+trueline init --folder notes
 trueline gate --folder notes --latency-factor 3     # fail when the median triples
 ```
 

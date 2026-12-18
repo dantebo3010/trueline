@@ -195,7 +195,12 @@ def load_baseline(state: Path = STATE) -> dict:
     path = state / "baseline.json"
     if not path.exists():
         raise SystemExit("no baseline here: run `trueline init --folder PATH` first")
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        # An unreadable baseline is a broken checkout, not a retrieval regression.
+        raise SystemExit(f"{path} is not readable as a baseline ({exc.__class__.__name__} at "
+                         f"line {getattr(exc, 'lineno', '?')}). Re-init, or restore it from git.")
 
 
 def paired_p(regressions: int, improvements: int) -> float:
@@ -234,6 +239,9 @@ def default_questions(docs: int) -> int:
 
 def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
          full: bool = False, retriever=None, retriever_name: str = "bm25") -> dict:
+    if full and not dense.available():
+        raise SystemExit("--full needs an embedding backend: `pip install .[dense]`. Without one "
+                         "the baseline would record a backend it never ran.")
     if (state / "baseline.json").exists() and not force:
         raise SystemExit(f"a baseline already exists in {state}: pass --force to replace it")
     state.mkdir(parents=True, exist_ok=True)
@@ -433,15 +441,18 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
         if before is None:
             continue
         if sample and sample < len(baseline.get("dev", [])):
-            # A sampled run is compared with the same questions on the baseline side, from
-            # the per-question flags the baseline already stores. Otherwise a sample of a
-            # full-set number can only ever fail.
+            # Both sides are computed over the same questions: those the baseline scored and
+            # this run scored, on the sampled set. Otherwise the denominators differ and a
+            # sampled run can hide a regression behind a larger one.
             stored = (baseline.get("per_question_full", {}).get(arm)
                       if arm != "C" else baseline.get("per_question"))
             if stored:
-                seen = [q["id"] for q in dev_qs if q["id"] in stored]
+                seen = [q["id"] for q in dev_qs
+                        if q["id"] in stored and q["id"] in now[arm]["per"]
+                        and now[arm]["per"][q["id"]].get("pass") is not None]
                 if seen:
                     before = sum(1 for qid in seen if stored[qid].get("pass")) / len(seen)
+                    after = sum(1 for qid in seen if now[arm]["per"][qid].get("pass")) / len(seen)
         deltas[arm] = {"before": before, "after": after, "delta": round(after - before, 3)}
         if after < before - tolerance:
             failures.append(f"arm {arm} recall@{k} fell {before:.2f} -> {after:.2f}")

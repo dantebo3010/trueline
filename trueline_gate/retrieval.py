@@ -180,6 +180,7 @@ def _dense_index(corpus):
 
 def _reranker():
     """A local cross-encoder, if the dense extra brought one."""
+    global _RERANK
     if _RERANK is False:
         raise LookupError("no cross-encoder: the rerank arm needs one")
     if _RERANK is None:

@@ -48,3 +48,6 @@ def answer_one(corpus: Corpus, arm: str, q: dict, k: int = 5, floor: float = 0.3
     doc_id = ranked[0][0]
     return {"id": q["id"], "text": f"{sent} [{doc_id}]", "cited": [doc_id], "refused": False,
             "score": round(score, 3)}
+
+if __name__ == "__main__":
+    raise SystemExit("this module has no command line of its own: use `trueline answers`")

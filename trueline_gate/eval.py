@@ -120,3 +120,6 @@ def markdown(res: dict) -> str:
     o = res["overall"]
     out.append(f"| **all** | {o['n']} | {o['recall@5']:.2f} | {o['recall@10']:.2f} | {o['mrr']:.2f} | {o['ndcg@10']:.2f} |")
     return "\n".join(out)
+
+if __name__ == "__main__":
+    raise SystemExit("this module has no command line of its own: use `trueline gate`")

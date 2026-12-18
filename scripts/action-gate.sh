@@ -32,13 +32,26 @@ fi
 # is generated inside the job (not committed on the base branch) has nothing to read, and
 # saying so out loud beats either a hard error or a silent self-comparison.
 if [ -n "$baseline_ref" ]; then
-  if git cat-file -e "${baseline_ref}:${state}/baseline.json" 2>/dev/null; then
-    args+=(--baseline-ref "$baseline_ref")
-  else
-    echo "note: no baseline at ${baseline_ref}:${state}/baseline.json, so this state is not"
-    echo "      committed on the base branch. Comparing against the local baseline instead;"
-    echo "      a pull-request comparison needs the baseline committed where the change lands."
+  # On a pull request the checkout is the branch under test. If the base ref is not there,
+  # the only baseline available is the branch's own, and grading a branch against itself
+  # passes a corpus that moved. That is the failure this action exists to prevent, so it
+  # fails closed: fetch the ref, and if it still is not there, stop with an error.
+  if ! git cat-file -e "${baseline_ref}^{commit}" 2>/dev/null; then
+    git fetch --quiet --no-tags origin "+${baseline_ref#origin/}:${baseline_ref}" 2>/dev/null || true
   fi
+  if ! git cat-file -e "${baseline_ref}^{commit}" 2>/dev/null; then
+    echo "::error::the base ref ${baseline_ref} is not in this checkout, so there is nothing to compare against. Fetch it (actions/checkout with fetch-depth: 0) or pass baseline-ref explicitly."
+    echo "verdict=error exit-code=3"
+    [ -n "${GITHUB_OUTPUT:-}" ] && echo "verdict=error" >> "$GITHUB_OUTPUT" && echo "exit-code=3" >> "$GITHUB_OUTPUT"
+    exit 3
+  fi
+  if ! git cat-file -e "${baseline_ref}:${state}/baseline.json" 2>/dev/null; then
+    echo "::error::${baseline_ref} has no ${state}/baseline.json, so there is nothing to compare against. Commit the baseline on the branch you are merging into."
+    echo "verdict=error exit-code=3"
+    [ -n "${GITHUB_OUTPUT:-}" ] && echo "verdict=error" >> "$GITHUB_OUTPUT" && echo "exit-code=3" >> "$GITHUB_OUTPUT"
+    exit 3
+  fi
+  args+=(--baseline-ref "$baseline_ref")
 fi
 
 # The report is written from the same run, so the comment and the terminal cannot disagree.

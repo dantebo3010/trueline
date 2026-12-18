@@ -156,7 +156,7 @@ PDF_PAGES = {
 }
 
 
-def build() -> None:
+def build(force_pdfs: bool = False) -> None:
     for folder, files in (("code", CODE), ("transcripts", TRANSCRIPTS)):
         target = FIX / folder
         if target.exists():
@@ -167,21 +167,34 @@ def build() -> None:
             path.write_text(body)
 
     pdf_dir = FIX / "pdf"
-    if pdf_dir.exists():
-        shutil.rmtree(pdf_dir)
-    pdf_dir.mkdir(parents=True)
-    for name, (title, paragraphs) in PDF_PAGES.items():
+    # Chrome prints the PDFs. Without it the existing ones stay: deleting fixtures because a
+    # tool is missing turns a skipped step into a broken tree.
+    chrome = shutil.which("google-chrome") or shutil.which("chromium") or shutil.which("chromium-browser")
+    existing = sorted(pdf_dir.glob("*.pdf")) if pdf_dir.exists() else []
+    if existing and not force_pdfs:
+        # Chrome's PDF writer stamps a different /ID and Creator on every run, so a
+        # regenerate would dirty the tree without changing a word. The committed files are
+        # the fixture; --force rebuilds them deliberately.
+        print(f"note: {len(existing)} PDFs already committed, left as they are (--force rebuilds)")
+        chrome = None
+    elif not chrome:
+        print("note: no chrome on this machine, so fixtures/pdf is left as it is")
+    else:
+        if pdf_dir.exists():
+            shutil.rmtree(pdf_dir)
+        pdf_dir.mkdir(parents=True)
+    for name, (title, paragraphs) in (PDF_PAGES.items() if chrome else ()):
         html = "<h1>%s</h1>" % title + "".join("<p>%s</p>" % p for p in paragraphs)
         tmp = pdf_dir / f"{name}.html"
         tmp.write_text(html)
         out = pdf_dir / f"{name}.pdf"
-        subprocess.run(["google-chrome", "--headless", "--disable-gpu", "--no-sandbox",
+        subprocess.run([chrome, "--headless", "--disable-gpu", "--no-sandbox",
                         "--no-pdf-header-footer", "--deterministic-mode",
                         f"--print-to-pdf={out}", tmp.as_uri()],
                        capture_output=True)
         tmp.unlink(missing_ok=True)
     # chrome stamps its own creation date into the PDF; strip it so a regenerate is a no-op
-    for pdf in pdf_dir.glob("*.pdf"):
+    for pdf in (pdf_dir.glob("*.pdf") if pdf_dir.exists() else []):
         raw = pdf.read_bytes()
         raw = re.sub(rb"/(?:CreationDate|ModDate)\s*\([^)]*\)", b"", raw)
         raw = re.sub(rb"/ID\s*\[[^]]*\]", b"", raw)
@@ -190,4 +203,5 @@ def build() -> None:
 
 
 if __name__ == "__main__":
-    build()
+    import sys
+    build(force_pdfs="--force" in sys.argv)
