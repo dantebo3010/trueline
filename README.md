@@ -480,7 +480,7 @@ above rather than by name:
 
 ```bash
 pip uninstall trueline
-pip install https://github.com/phanindrasai27/trueline/releases/download/v1/trueline_gate-0.2.0-py3-none-any.whl
+# then install this package with the command in the install section at the top of this page
 trueline --version
 ```
 

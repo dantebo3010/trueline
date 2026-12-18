@@ -118,6 +118,9 @@ def cmd_gate(a) -> int:
             if r["discordant"]:
                 verdict = ("distinguishable from noise" if r["p"] < r["alpha"]
                            else "not distinguishable from noise")
+                if r["p"] >= r["alpha"] and any(v.get("delta", 0.0) < -a.tolerance
+                                                for v in g["deltas"].values()):
+                    verdict += "; the aggregate guard is what failed this run"
                 print(f"  paired  arm {arm}  {r['regressed']} broke, {r['recovered']} recovered "
                       f"of {r['discordant']} questions that changed state  "
                       f"p={r['p']:.3f} (alpha {r['alpha']})  {verdict}")
@@ -144,6 +147,8 @@ def cmd_gate(a) -> int:
         elif not g.get("dense_note"):
             print("  auto  lexical only: this baseline has no dense arms to compare against. "
                   "`trueline init --full` stores them, then the dense and hybrid arms are gated too")
+    if g.get("verdict_basis"):
+        print(f"  note  {g['verdict_basis']}")
     if g.get("diagnosis_instrument"):
         print(f"  note  {g['diagnosis_instrument']}")
     if g.get("dates_from_mtime"):

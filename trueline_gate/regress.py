@@ -567,7 +567,18 @@ def gate(folder: str, state: Path = STATE, k: int = K, tolerance: float = TOLERA
                                 "counting over the corpus, not with your retriever")
     else:
         diagnosis_instrument = ""
-    return {"diagnosis_instrument": diagnosis_instrument,
+    # When the statistics cannot speak - too few questions, or a protocol cause like a note
+    # that is simply gone - the verdict comes from the named cause. Saying that once is the
+    # difference between a report and a contradiction.
+    statistical = any(v.get("p", 1.0) < v.get("alpha", 0.05) for v in paired.values())
+    aggregate = any(v.get("delta", 0.0) < -tolerance for v in deltas.values())
+    if failures and not statistical and not aggregate:
+        verdict_basis = ("the verdict comes from the cause named above: the paired test cannot "
+                         "separate signal from noise on a set this small, and the aggregate is "
+                         "inside tolerance. Both are reported for completeness, not as the reason.")
+    else:
+        verdict_basis = ""
+    return {"verdict_basis": verdict_basis, "diagnosis_instrument": diagnosis_instrument,
             "snap": snap, "baseline": baseline, "deltas": deltas, "regressed": regressed,
             "paired": paired, "alpha": alpha, "auto": auto, "latency": latency,
             "latency_factor": latency_factor, "k": k,
