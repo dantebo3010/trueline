@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -168,7 +169,25 @@ def cmd_explain(a) -> int:
     return 0
 
 
+def _pin_hash_seed() -> None:
+    """Make the question set the same in every process.
+
+    PYTHONHASHSEED is read once, when the interpreter starts, and the question
+    generator breaks equal-frequency ties on set order, so the same corpus can
+    produce a different question set, and a different verdict, in another process
+    or on another machine. Pinning it here and re-executing once is the only place
+    it can be set in time, and it costs one process spawn.
+    """
+    if os.environ.get("PYTHONHASHSEED") == "0":
+        return
+    os.environ["PYTHONHASHSEED"] = "0"
+    if sys.argv and sys.argv[0].endswith("cli.py"):
+        os.execv(sys.executable, [sys.executable, "-m", "verbatim_gate.cli", *sys.argv[1:]])
+    os.execv(sys.executable, [sys.executable, *sys.argv])
+
+
 def main(argv: list[str] | None = None) -> int:
+    _pin_hash_seed()
     ap = argparse.ArgumentParser(prog="verbatim", description="a regression test for retrieval")
     ap.add_argument("--state", default=str(regress.STATE), help="where the baseline lives (default .verbatim)")
     sub = ap.add_subparsers(dest="verb", required=True)
