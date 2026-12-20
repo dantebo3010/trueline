@@ -58,8 +58,15 @@ class SecondShapeTest(unittest.TestCase):
     def test_passes_on_the_corpus_it_was_built_from(self) -> None:
         self.assertEqual(self.gate("quotes"), 0)
 
-    def test_fails_on_the_tidy_up(self) -> None:
-        self.assertEqual(self.gate("quotes-imported"), 1)
+    def test_stays_quiet_on_an_import_that_only_adds_noise(self) -> None:
+        # This used to exit 1, and both causes it named were a defect in the tokenizer rather
+        # than in the import: a full stop was part of a token, so a note whose answer word ended
+        # a sentence was indexed as "forget." and never matched the question asking for
+        # "forget", while a tag note that repeated the word mid-list did match. The gold note
+        # lost to the tag note for a reason the import had nothing to do with. Fixed, the import
+        # is quiet, which is what a regression detector owes a change that regresses nothing.
+        # The import adds 49 documents; fixtures/expected.json records the verdict.
+        self.assertEqual(self.gate("quotes-imported"), 0)
 
 
 class CommittedBaselineTest(unittest.TestCase):
@@ -173,9 +180,9 @@ class ReportAgreesWithTerminalTest(unittest.TestCase):
         subprocess.run([str(ROOT / "trueline"), "--state", str(state), "init",
                         "--folder", str(DEMO / "corpus-v1"), "--force"],
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
-        # both guards have to be loosened: the demo's moved corpus now breaks five questions one
-        # way (p=0.031), so a loose tolerance alone no longer passes it, and that is the paired
-        # test doing its job rather than a change in the report
+        # both guards have to be loosened: the demo's moved corpus breaks six questions one way
+        # (p=0.016), so a loose tolerance alone no longer passes it, and that is the paired test
+        # doing its job rather than a change in the report
         for extra, expected in (([], 1), (["--tolerance", "1.0", "--alpha", "0.001"], 0)):
             with self.subTest(args=extra):
                 html = Path(tempfile.mkdtemp(prefix="trueline-report-")) / "agree.html"

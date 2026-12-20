@@ -163,7 +163,10 @@ def stranger_checks(runner: Runner, bin_dir: Path, work: Path) -> None:
     a = subprocess.run(["bash", str(script)], capture_output=True, text=True, env=env)
     check("the action returns 0 on a pass", a.returncode == 0 and "verdict=pass" in a.stdout,
           a.stdout[-160:])
-    env_fail = {**env, "INPUT_FOLDER": str(ROOT / "fixtures" / "quotes-imported"),
+    # the corpus that moved for real, not the noise import: that one is quiet now, because
+    # the causes it used to name were a tokenizer defect rather than the import
+    env_fail = {**env, "INPUT_FOLDER": str(work / "demo" / "corpus-v2"),
+                "INPUT_STATE": str(work / ".trueline-demo"),
                 "INPUT_FAIL_ON_REGRESSION": "true"}
     b = subprocess.run(["bash", str(script)], capture_output=True, text=True, env=env_fail)
     check("the action returns 1 on a regression", b.returncode == 1 and "verdict=fail" in b.stdout,

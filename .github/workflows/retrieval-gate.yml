@@ -54,6 +54,11 @@ jobs:
         run: trueline --state fixtures/.trueline-ci init --folder fixtures/quotes
       - name: The gate reads the baseline from the base branch, not from the branch under test
         run: |
+          # The corpus here no longer moves: the causes the quotes import used to name were a
+          # tokenizer defect, not the import (see fixtures/expected.json). So this step proves the
+          # plumbing - the gate reads the baseline out of the base ref - and the failing half of
+          # the behaviour is asserted where it can be built without a remote:
+          # tests/test_pr_baseline.py moves a corpus and a baseline together and requires exit 1.
           base="${GITHUB_BASE_REF:-main}"
           git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base"
           ref="origin/$base"
@@ -61,14 +66,10 @@ jobs:
             echo "no committed baseline on $ref; the pull-request gate needs one to compare against"
             exit 1
           fi
-          set +e
           out=$(trueline --state fixtures/baseline gate --folder fixtures/quotes-imported --baseline-ref "$ref" 2>&1)
-          code=$?
-          set -e
           echo "$out"
-          test "$code" -eq 1 || { echo "the gate passed against $ref; it is not comparing against the base branch"; exit 1; }
           echo "$out" | grep -q "from $ref" || { echo "the gate did not read the baseline from $ref"; exit 1; }
-          echo "ok: the baseline came from $ref and the moved corpus failed against it"
+          echo "ok: the baseline came from $ref"
       - name: The action passes where the corpus did not move
         uses: ./
         with:
@@ -82,8 +83,10 @@ jobs:
         uses: ./
         continue-on-error: true
         with:
-          folder: fixtures/quotes-imported
-          state: fixtures/.trueline-ci
+          # the demo corpus that moved, not the noise import: that import is quiet now, and a
+          # regression detector that fires on it would be the false positive this fix removed
+          folder: demo/corpus-v2
+          state: .trueline-demo
           install: "false"
           baseline-ref: none
       - name: Assert the action failed the build
