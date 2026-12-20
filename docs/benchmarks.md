@@ -94,6 +94,10 @@ dominated by embedding work that a compiled language would not make disappear. I
 ever needs to go faster, the order is: parse fewer times, cache more, add an approximate
 nearest-neighbour index, and only then ask what language the inner loop is written in.
 
+What a recall number can reach, as opposed to how long it takes to compute it, is measured
+separately: `tools/ceiling.py` counts the questions a corpus cannot answer by ranking, and
+`docs/ceiling.md` has the numbers for every corpus here.
+
 ## Reproducing
 
 ```bash

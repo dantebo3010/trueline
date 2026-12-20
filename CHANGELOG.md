@@ -34,6 +34,15 @@ of noise and regresses nothing, which is now the one measured precision case her
 `fixtures/expected.json` records exit 0, and the workflow and the acceptance suite assert it.
 The demo's bad import still fails, now with six one-way flips rather than five (p=0.016).
 
+### What a recall number can reach
+`tools/ceiling.py` and `docs/ceiling.md` count the questions a corpus cannot answer by
+ranking: a question whose content words appear in more than five notes is a tie, and no
+retriever can decide it. On every corpus in this repository, every question a ranking can
+decide already passes: 22 of 22 on the demo, 38 of 38 on the 4,000-note wide corpus, 1 of 1 on
+the 10,000-note one. The headline recall of the large corpora is therefore a measurement of how
+many ties their question sets contain, and the wide corpus's ties come from reusing 2-word
+subject names above 576 subjects, which its own docstring says it must not do.
+
 ## 0.3.0
 
 ### The `v1` tag now points at this release
