@@ -5,7 +5,22 @@ Xeon 8375C, 2 GB RAM, Python 3.10), on a corpus the repository can rebuild: the 
 from `demo/make_demo.py`, 4,000 and 50,000 documents from `tools/make_wide.py`, or the
 fixtures. A figure whose corpus is not one of those does not belong here.
 
-## Unreleased
+## 0.3.0
+
+### The README's numbers, re-measured against the code that ships
+Every figure on the front page was re-run on this commit and the page now quotes what the
+commands print. The released wheel was two commits behind `main`, so the demo a stranger
+installed produced 25 questions where the README claimed 56, and the transcript headed "nothing
+is edited for length" came from a build with 42 dev questions. Corrected here: the opening
+percentage (4.0% to 2.0%, which is what `python -m tools.show_gap` prints), the `demo/corpus-v1`
+recall row (1.00 to 0.89), the `fixtures/quotes` row (0.86 to 0.82), the 200-note question count
+(95 to 148), the whole red-gate transcript, the `explain` id (`q-lexical-009` to `q-lexical-010`,
+because the question ids moved when the set changed), and the answers block (12 dev questions to
+the first 40). The coverage figures were right and now name their method: they are counted from
+the `sources` in the question set `init` writes.
+
+The README also carries the `mcp-name` line the official MCP Registry reads to prove ownership
+of a PyPI package, so publishing does not need a second commit to the page.
 
 ### A note with no date no longer borrows the file's
 Ingest fell back to the file's modification time when a note carried no date of its own, and
@@ -108,7 +123,8 @@ New counts, measured: demo 56 (46 dev, 10 sealed), team-notes 25 (21 dev, 4 seal
 (9 dev, 0 sealed); quotes 21, code 11, pdf 7 and the wide corpus 364 (291 dev, 73 sealed, split
 b4dc1b027c97) unchanged.
 
-The next release will be 0.2.0, the first on PyPI; see the release workflow.
+0.3.0 is the version to publish to PyPI first. The publish job stays behind `publish: true`
+until a trusted publisher is configured on PyPI; until then a tag is a version marker.
 
 ## 0.2.0
 
