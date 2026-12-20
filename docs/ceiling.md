@@ -97,30 +97,50 @@ $ python -m tools.chunk_ablation --folder /tmp/hard
 /tmp/hard
   182 notes, 40 questions, k=5
   notes carry the answer: 1 to 1 (mean 1), so no question is a tie
-  note length: median 76 words, 69 to 765
+  note length: median 74 words, 68 to 764
 
   chance    recall@5 0.03  (1/40)
-  document  recall@5 0.50  (20/40)
-  chunked   recall@5 0.72  (29/40)  100-word windows
+  document  recall@5 0.60  (24/40)
+  chunked   recall@5 0.93  (37/40)  100-word windows
 
-  the corpus separates chance from a retriever by +0.47 recall
-  100-word windows are worth +0.22 recall on the same questions
+  the corpus separates chance from a retriever by +0.57 recall
+  100-word windows are worth +0.33 recall on the same questions
 ```
 
 That is what the other corpora cannot show. The number separates a retriever that knows nothing
-from one that does by 0.47, and it separates one segmentation from another by 0.22. The second
+from one that does by 0.57, and it separates one segmentation from another by 0.33. The second
 gap is the "chunk long notes before indexing" rule in the prescription table, measured instead
 of assumed: the only difference between the last two rows is where the windows are cut, which is
 why this is the first ablation here that isolates length.
 
-**What it does not fix.** Handed to `trueline init`, the same corpus produces 137 generated
-questions, of which 45 of the 65 scored ones are ties, and the 20 a ranking can decide all pass.
-That is not a defect in the corpus. The generator asks "what did I write about X and Y" using the
-rarest words of a sentence, and those words give it only two cases: unique to the note, which
-makes the question trivial, or shared with other notes, which makes it a tie. So the gate's
-blind spot is in the question shape as well as in the corpora. Closing it means a family that
-asks for a value the note has to contain, rather than for words the note happens to share, and
-that is a change to `qgen.py` rather than to any corpus.
+**The question shape, and the family that fixes it.** Handed to `trueline init`, this corpus
+used to produce 130 questions, of which 45 of the 65 scored ones were ties and the 20 a ranking
+could decide all passed. That was not a defect in the corpus. The lexical family asks "what did
+I write about X and Y" using the rarest words of a sentence, and those words give it only two
+cases: unique to the note, which makes the question trivial, or shared with other notes, which
+makes it a tie.
+
+`qgen.py` now has a seventh family, `stated`, that asks for a value instead: "what is the
+retention in the note about jetty hollow". It fires only where exactly one note states a number
+for one field and subject, and where other notes discuss that subject without stating one, which
+is the shape this corpus is built from. On the same corpus it adds 29 questions, and the effect
+is the one that was missing:
+
+| the corpus's generated question set | before | after |
+|---|---|---|
+| questions | 130 | 159 |
+| scored by the lexical arm | 65 | 92 |
+| in a tie wider than 5 notes | 45 | 58 |
+| a ranking can decide | 20 | 34 |
+| of those, passing | 20 | 29 |
+
+Five questions a ranking can decide now fail. Before the family there were none, which is why
+recall on this corpus could not tell a retriever from a coin. The family changes nothing on any
+other corpus here: the demo, the quotes pair, the code, transcript and pdf fixtures, the team
+notes and the 4,000-note wide corpus produce exactly the same questions, in the same order, with
+the same ids and the same splits, because none of them states a value once and discusses it
+elsewhere. A family that only fires where the corpus has the shape is the point; a family that
+fired everywhere would change every number on the page to say the same thing.
 
 ## What to do with this
 
@@ -129,7 +149,8 @@ that is a change to `qgen.py` rather than to any corpus.
 - **Fix the question, not the retriever.** A question is answerable when its evidence is
   unique in the corpus: a reference number that appears once, a subject name no other note
   shares, a sentence no other note repeats. Where a corpus cannot supply that, report the
-  decidable subset next to the headline instead of the headline alone.
+  decidable subset next to the headline instead of the headline alone, and look at
+  `qgen.py`'s `stated` family for the shape that asks for a value rather than for words.
 - **Raising k is not a fix.** At 10,000 notes 241 of 242 questions are in ties wider than five.
   The problem is the name space, and k only changes how often a coin lands your way.
 

@@ -193,10 +193,10 @@ On the corpora above it cannot: every question a ranking can decide already pass
 | retriever | recall@5 |
 |---|---|
 | five notes at random | 0.03 |
-| BM25 over whole notes, which is the gate's arm C | 0.50 |
-| BM25 over 100-word windows of each note | 0.72 |
+| BM25 over whole notes, which is the gate's arm C | 0.60 |
+| BM25 over 100-word windows of each note | 0.93 |
 
-So the number separates a retriever from chance by 0.47, and it prices the "chunk long notes before indexing" rule at +0.22 on the same questions. `python -m tools.chunk_ablation --folder /tmp/hard` reproduces it, and the model behind the corpus is in [docs/ceiling.md](docs/ceiling.md).
+So the number separates a retriever from chance by 0.57, and it prices the "chunk long notes before indexing" rule at +0.33 on the same questions. `python -m tools.chunk_ablation --folder /tmp/hard` reproduces it, and the model behind the corpus is in [docs/ceiling.md](docs/ceiling.md).
 
 ## Answer quality, if you want it
 
