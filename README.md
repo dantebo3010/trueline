@@ -458,7 +458,7 @@ The dense and hybrid arms run whenever the machine has an embedding backend; rer
 - uses: actions/checkout@v4
 - uses: actions/setup-python@v5
   with: { python-version: "3.11" }
-- uses: phanindrasai27/trueline@v1
+- uses: phanindrasai27/trueline@v1.1.0
   with:
     folder: notes          # what to index
     state: .trueline       # where the baseline lives, committed
