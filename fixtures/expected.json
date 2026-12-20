@@ -12,18 +12,11 @@
       "recall_before": 1.0
     },
     "gate_moved_corpus": {
-      "exit": 1,
-      "recall_after": 0.82,
-      "causes": [
-        "tag list",
-        "unclear"
-      ],
-      "regressed": "2 of 17 dev questions"
-    },
-    "explain": {
-      "question_family": "lexical",
-      "mechanism": "unclear"
+      "exit": 0,
+      "recall_after": 1.0,
+      "causes": [],
+      "regressed": "0 of 17 dev questions"
     }
   },
-  "note": "the moved corpus adds one tag note and one summary note per source note and renames one. Measured on the deterministic question set at one question per document; the one cause is a case the checks cannot name, which the tool prints as unclear rather than guessing."
+  "note": "the moved corpus adds one tag note and one truncated summary note per source note and renames one. This used to be the second regression the repo demonstrated, at 0.82 and exit 1, naming a tag list and an unclear cause; both were the tokenizer and not the import. A full stop was part of a token, so a gold note whose answer word ended a sentence was indexed as 'forget.' and never matched the question asking for 'forget', while a tag note that repeated the same word mid-list did. With that fixed the import regresses nothing, and it is the one measured precision case in the repo: 49 added noise documents, 0 of 17 dev questions lost."
 }

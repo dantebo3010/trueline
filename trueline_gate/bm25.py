@@ -19,10 +19,15 @@ K1 = 1.5
 B = 0.75
 
 TOKEN = re.compile(r"[a-z0-9][a-z0-9'+#._-]*")
+# A full stop belongs inside a token ("node.js", "1.5") and also ends every sentence, so the
+# last word of every sentence used to be indexed as "forget." while the question asked for
+# "forget" and the two never matched. Measured on the demo corpus, 8.3% of tokens ended in
+# one. Only sentence punctuation is stripped; '+' in "c++" and '.' in "node.js" stay.
+EDGE = ".,;:"
 
 
 def tokenize(text: str) -> list[str]:
-    return TOKEN.findall(text.lower())
+    return [t.rstrip(EDGE) for t in TOKEN.findall(text.lower())]
 
 
 class BM25:

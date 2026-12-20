@@ -5,6 +5,44 @@ Xeon 8375C, 2 GB RAM, Python 3.10), on a corpus the repository can rebuild: the 
 from `demo/make_demo.py`, 4,000 and 50,000 documents from `tools/make_wide.py`, or the
 fixtures. A figure whose corpus is not one of those does not belong here.
 
+## Unreleased
+
+### The last word of every sentence was indexed with its full stop
+`bm25.tokenize` kept a full stop as part of a token, because a dot belongs inside one for
+`node.js` and `1.5`. It also ends every sentence, so a note that said "a childhood he was told
+to forget." was indexed as `forget.`, and a question asking for `forget` could never match it.
+8.3% of the tokens in the 61-note demo corpus ended in one. `tokenize` now strips sentence
+punctuation from the end of a token and leaves `node.js`, `c++` and `1.5` alone.
+
+Measured on the same corpora, before and after, with the full question set re-run each time:
+
+| corpus | before | after |
+|---|---|---|
+| `demo/corpus-v1` recall@5 | 0.889 (24/27) | **0.926 (25/27)** |
+| `demo/corpus-v2` (the bad import) | 0.704 (19/27) | 0.704 (19/27) |
+| `fixtures/quotes` → `fixtures/quotes-imported` | 0.818, exit 1 | **1.000, exit 0** |
+| `fixtures/quotes`, `fixtures/code`, `fixtures/transcripts`, `fixtures/pdf` | 1.00 | 1.00 |
+| wide, 4,000 notes | 0.570 | 0.570 |
+| wide, 10,000 notes | 0.248 | 0.248 |
+| `trueline answers`, 40 dev questions | 19 answered, 14 cited (0.35), 15 verbatim (0.38) | **20 answered, 15 cited (0.38), 17 verbatim (0.42)** |
+
+The one that matters is the quotes row. That corpus has been the repository's second
+demonstrated regression, and both causes it named (a tag list outranking the gold note, and
+one `unclear`) were this defect rather than the import: the gold note's answer word sat at the
+end of a sentence and a tag note repeated the same word mid-list. The import adds 49 documents
+of noise and regresses nothing, which is now the one measured precision case here:
+`fixtures/expected.json` records exit 0, and the workflow and the acceptance suite assert it.
+The demo's bad import still fails, now with six one-way flips rather than five (p=0.016).
+
+### What a recall number can reach
+`tools/ceiling.py` and `docs/ceiling.md` count the questions a corpus cannot answer by
+ranking: a question whose content words appear in more than five notes is a tie, and no
+retriever can decide it. On every corpus in this repository, every question a ranking can
+decide already passes: 22 of 22 on the demo, 38 of 38 on the 4,000-note wide corpus, 1 of 1 on
+the 10,000-note one. The headline recall of the large corpora is therefore a measurement of how
+many ties their question sets contain, and the wide corpus's ties come from reusing 2-word
+subject names above 576 subjects, which its own docstring says it must not do.
+
 ## 0.3.0
 
 ### The `v1` tag now points at this release
