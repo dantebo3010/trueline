@@ -57,10 +57,11 @@ RULES: dict[str, dict] = {
     },
     "length": {
         "fix": "chunk long notes before indexing",
-        "basis": "hypothesis",
-        "evidence": ("no ablation of ours isolates length: the chunk sweep varied chunk size and "
-                     "arms together, so this is a plausible fix, not a measured one"),
-        "source": "the chunk-size sweep, run while building this tool",
+        "basis": "measured",
+        "evidence": ("on the corpus tools/make_hard.py builds, 100-word windows moved recall@5 "
+                     "from 0.50 to 0.72 on the same 40 questions, and the only difference between "
+                     "the two runs is where the windows are cut"),
+        "source": "python -m tools.chunk_ablation --folder /tmp/hard, reproduced in docs/ceiling.md",
     },
     "answer drift": {
         "fix": "re-baseline deliberately if the new answer is correct; otherwise stop importing copies",
