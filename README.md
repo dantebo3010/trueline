@@ -33,7 +33,7 @@ A question that flips is evidence, not a verdict. If neither guard fires, the ga
 
 The corpus generator behind that example is in the repo (`tools/make_wide.py`): synthetic, fixed seed, a stated model of what a corpus is. The numbers above are from a run.
 
-## Four commands
+## Commands
 
 ```console
 $ trueline init --folder notes          # build the question set, store a baseline
@@ -41,15 +41,9 @@ $ trueline gate --folder notes          # compare, name the cause, exit 1 on a r
 $ trueline run --folder notes           # every arm this machine can run, one verdict
 ```
 
-Or the whole demo from a bare clone, with nothing installed but Python 3.10 and up:
-
-```console
-$ make demo-gate
-```
-
-When a question breaks, the gate prints its id, and `trueline explain <id> --folder notes`
-takes that one apart. The ids are derived from your corpus, so the id to paste is the one
-the gate printed rather than one from this page.
+The fourth verb is `explain`. When a question breaks, the gate prints its id, and
+`trueline explain <id> --folder notes` takes that one apart. The ids are derived from your
+corpus, so the id to paste is the one the gate printed rather than one from this page.
 
 ```bash
 # the released wheel, straight from the GitHub Release (no account, no token)
@@ -191,6 +185,18 @@ Read this before you rely on it:
 A recall number can only reach as far as its question set allows. When more notes contain every word of a question than there are places in the top five, the right note is in a tie, and no ranking can pick it: the retriever returns five of the tied notes and the question is a coin flip.
 
 `python -m tools.ceiling --folder <corpus>` counts those questions, and [docs/ceiling.md](docs/ceiling.md) has the numbers for every corpus here. On the demo, 22 of the 27 scored questions can be decided by ranking and all 22 pass; the other five are ties among 12 notes that share a sentence. On the 4,000-note synthetic corpus, 204 of 242 are ties, because that generator reuses two-word subject names. So the low recall of the large corpora measures their question sets, not the retriever.
+
+## Can it tell a good retriever from a bad one?
+
+On the corpora above it cannot: every question a ranking can decide already passes, so the number moves with the question set rather than with the retriever. `tools/make_hard.py` builds a corpus where it does move. Forty projects, one long note per project holding that project's answer among nine hundred words of ordinary project notes, and one to six short notes per project that name the same project and field and answer nothing. Same forty questions, k=5:
+
+| retriever | recall@5 |
+|---|---|
+| five notes at random | 0.03 |
+| BM25 over whole notes, which is the gate's arm C | 0.50 |
+| BM25 over 100-word windows of each note | 0.72 |
+
+So the number separates a retriever from chance by 0.47, and it prices the "chunk long notes before indexing" rule at +0.22 on the same questions. `python -m tools.chunk_ablation --folder /tmp/hard` reproduces it, and the model behind the corpus is in [docs/ceiling.md](docs/ceiling.md).
 
 ## Answer quality, if you want it
 

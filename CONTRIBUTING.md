@@ -64,6 +64,7 @@ bare interpreter. numpy, fastembed and pypdf are optional and only widen what ru
 | `trueline_gate/extract.py` | what each file format turns into |
 | `tools/make_wide.py`, `tools/show_gap.py` | the large synthetic corpus and the paired-test demonstration |
 | `tools/ceiling.py`, `docs/ceiling.md` | how much of a recall number is the question set rather than the ranking |
+| `tools/make_hard.py`, `tools/chunk_ablation.py` | the corpus where each answer is one note, and what three retrievers score on it |
 | `docs/benchmarks.md` | where the time goes, measured |
 
 ## Style

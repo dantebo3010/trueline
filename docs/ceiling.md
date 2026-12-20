@@ -48,6 +48,14 @@ ranking can decide already passes. The recall number is lower than 1.00 exactly 
 question set is in a tie, and no retriever can close that gap, because there is nothing in the
 question to rank by.
 
+Two cautions about the "a ranking can decide" column, because it is easy to read as more than it
+says. A question whose words match five notes or fewer has no more than five full matches, so
+with k=5 the gold is in the top five unless a partial match outranks it; the column is therefore
+close to structural, and what it really reports is that no partial match ever displaced the gold
+on these corpora. And the count of matches is counted from words, not from answers: a note that
+repeats a question's words without answering it counts as a match. The corpus in the next
+section is the case where those two things come apart.
+
 ## The two ties, and where each comes from
 
 **The demo corpus reuses sentences.** `demo/make_demo.py` composes 61 notes from a pool of 12
@@ -69,6 +77,50 @@ recall is below half, on the reasoning that a gate with no headroom cannot see a
 corpus trips that warning, and the cause is not that retrieval is hard on it: it is that 204 of
 its 242 questions are coin flips. The warning is right about the consequence and wrong about
 the cause, which is worth knowing before trusting it on someone else's corpus.
+
+## A corpus where the answer is not a tie
+
+Every corpus above is capped by its question set, so none of them can say whether this tool
+tells a good retriever from a bad one. `tools/make_hard.py` builds the one that can. The model,
+stated rather than fitted: 40 projects, each with a two-word name no other project shares; one
+long note per project, about 900 words, holding the project's value for one field among ten
+paragraphs of ordinary project-log prose; and one to six short notes per project, the shape of a
+standup note, that name the same project and the same field and state no value. One note carries
+each answer. What makes it hard is dilution: the long note says the field once in 900 words, a
+short note says it once in 70, so a bag of words over whole documents prefers the short notes.
+
+```console
+$ python -m tools.make_hard --out /tmp/hard
+hard corpus: 182 notes, 40 questions in /tmp/hard
+$ python -m tools.chunk_ablation --folder /tmp/hard
+
+/tmp/hard
+  182 notes, 40 questions, k=5
+  notes carry the answer: 1 to 1 (mean 1), so no question is a tie
+  note length: median 76 words, 69 to 765
+
+  chance    recall@5 0.03  (1/40)
+  document  recall@5 0.50  (20/40)
+  chunked   recall@5 0.72  (29/40)  100-word windows
+
+  the corpus separates chance from a retriever by +0.47 recall
+  100-word windows are worth +0.22 recall on the same questions
+```
+
+That is what the other corpora cannot show. The number separates a retriever that knows nothing
+from one that does by 0.47, and it separates one segmentation from another by 0.22. The second
+gap is the "chunk long notes before indexing" rule in the prescription table, measured instead
+of assumed: the only difference between the last two rows is where the windows are cut, which is
+why this is the first ablation here that isolates length.
+
+**What it does not fix.** Handed to `trueline init`, the same corpus produces 137 generated
+questions, of which 45 of the 65 scored ones are ties, and the 20 a ranking can decide all pass.
+That is not a defect in the corpus. The generator asks "what did I write about X and Y" using the
+rarest words of a sentence, and those words give it only two cases: unique to the note, which
+makes the question trivial, or shared with other notes, which makes it a tie. So the gate's
+blind spot is in the question shape as well as in the corpora. Closing it means a family that
+asks for a value the note has to contain, rather than for words the note happens to share, and
+that is a change to `qgen.py` rather than to any corpus.
 
 ## What to do with this
 

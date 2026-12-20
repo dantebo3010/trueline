@@ -43,6 +43,32 @@ the 10,000-note one. The headline recall of the large corpora is therefore a mea
 many ties their question sets contain, and the wide corpus's ties come from reusing 2-word
 subject names above 576 subjects, which its own docstring says it must not do.
 
+### A corpus where the answer is not a tie
+Every corpus here is capped by its question set: on all of them, every question a ranking can
+decide already passes, so the recall number cannot separate a good retriever from a bad one.
+`tools/make_hard.py` builds the corpus that can. Forty projects, one long note per project
+holding that project's answer among nine hundred words of project notes, and one to six short
+notes per project that name the same project and field and state no value, so exactly one note
+carries each answer. `python -m tools.chunk_ablation --folder /tmp/hard` measures three
+retrievers on the same forty questions at k=5:
+
+| retriever | recall@5 |
+|---|---|
+| five notes at random | 0.03 |
+| BM25 over whole notes, the gate's arm C | 0.50 |
+| BM25 over 100-word windows, mapped back to the note | 0.72 |
+
+The corpus separates a retriever from chance by 0.47, and the second gap prices the "chunk long
+notes before indexing" rule at +0.22. The only difference between those two rows is where the
+windows are cut, which makes this the first ablation here that isolates length, so the rule's
+basis in `trueline_gate/rules.py` moves from `hypothesis` to `measured`.
+
+What it does not fix: the generator's own question set on the same corpus is 137 questions, 45 of
+the 65 scored ones are ties, and the 20 a ranking can decide all pass. The lexical family asks
+"what did I write about X and Y" with the rarest words of a sentence, and those give it only two
+cases, unique to the note (trivial) or shared with other notes (a tie). Closing that needs a
+family that asks for a value the note has to contain, which is a change to `qgen.py`.
+
 ## 0.3.0
 
 ### The `v1` tag now points at this release

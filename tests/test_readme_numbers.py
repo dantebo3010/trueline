@@ -141,6 +141,27 @@ class ReadmeNumbersTest(unittest.TestCase):
             f"p={printed_here}",
         )
 
+    def test_the_hard_corpus_numbers_are_what_the_ablation_prints(self) -> None:
+        tmp = Path(tempfile.mkdtemp(prefix="trueline-readme-hard-"))
+        try:
+            subprocess.run([sys.executable, "-m", "tools.make_hard", "--out", str(tmp)],
+                           cwd=ROOT, check=True, capture_output=True, timeout=TIMEOUT)
+            out = subprocess.run([sys.executable, "-m", "tools.chunk_ablation", "--folder", str(tmp)],
+                                 cwd=ROOT, capture_output=True, text=True, timeout=TIMEOUT).stdout
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        rows = [("five notes at random", r"chance\s+recall@5 ([\d.]+)"),
+                ("BM25 over whole notes, which is the gate's arm C", r"document\s+recall@5 ([\d.]+)"),
+                ("BM25 over 100-word windows of each note", r"chunked\s+recall@5 ([\d.]+)")]
+        for row, pattern in rows:
+            m, line, sentence = anchor(r"\| " + re.escape(row) + r" \| ([\d.]+) \|")
+            said = m.group(1)
+            printed_here = printed(pattern, out, "python -m tools.chunk_ablation")
+            self.assertEqual(
+                said, printed_here,
+                f"README.md:{line} says {said} for {sentence!r}, but the ablation printed {printed_here}",
+            )
+
     def test_the_wheel_url_is_the_current_version_and_downloads(self) -> None:
         m, line, sentence = anchor(r"pip install (https://github\.com/\S+/releases/download/\S+\.whl)")
         url = m.group(1)
