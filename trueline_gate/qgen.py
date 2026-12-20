@@ -76,7 +76,9 @@ def _rare(df: Counter, lo: int = 1, hi: int = 4, minlen: int = 5) -> list[str]:
 
 def _anchor(title: str, df: Counter, fallback: str, n: int = 2) -> str:
     """Two rare words from the title, so the question names the note without quoting it."""
-    words = [w for w in TOKEN.findall(title.lower()) if w not in STOP]
+    # a title like "2024-05-06 - log-000 pewter gantry" carries ids and dates, and a question
+    # anchored on "log-000" names nothing; only words are anchors
+    words = [w for w in TOKEN.findall(title.lower()) if w not in STOP and not any(c.isdigit() for c in w)]
     words.sort(key=lambda w: (df.get(w, 0), -len(w)))
     picked = [w for w in words if df.get(w, 0) <= 6][:n]
     if not picked:
@@ -98,6 +100,22 @@ CLAUSE_SPLIT = re.compile(r"[;,]|\s+(?:and|but|so|because|while|which|where|then
 UNIT_WORDS = set("""ms msec s sec secs second seconds min mins minute minutes hour hours day days
 week weeks month months year years gb mb kb tb percent pct records items units copies rows files
 requests users people times""".split())
+
+
+def _clean_number(clause: str, value: str) -> bool:
+    """A number that stands on its own, not a piece of a reference or a date.
+
+    VALUE finds "4412" inside "BUG-4412" and "05" inside "2026-05-06", and a question whose
+    answer is half a ticket number is not a question about a value. The check is the character
+    on either side: a hyphen means the digits belong to a larger token.
+    """
+    i = clause.find(value)
+    if i < 0:
+        return False
+    if i and clause[i - 1] == "-":
+        return False
+    rest = clause[i + len(value):i + len(value) + 1]
+    return rest != "-"
 
 
 def _clauses(text: str) -> list[str]:
@@ -155,12 +173,18 @@ def caps(limit: int) -> dict[str, int]:
     # family word overlap already answers (tools/question_margin.py measures 100% of its
     # questions with the gold note as the top overlap match), so it gives up half its share
     # to supersede, which asks for a value the newest note contradicts.
+    # stated gets its own capacity rather than a share taken from the others, because it is the
+    # only family that asks for something the note has to contain instead of words it happens to
+    # share, and on a corpus where it finds nothing the other families must be exactly what they
+    # were. It is generated last for the same reason: a corpus that has no such question keeps
+    # every id it had, so a stored baseline stays comparable.
     return {"identifier": max(8, int(limit * 0.10)),
             "lexical": max(8, int(limit * 0.30)),
             "counting": max(8, int(limit * 0.20)),
             "recency": max(6, int(limit * 0.15)),
             "supersede": max(6, int(limit * 0.20)),
-            "absent": max(5, int(limit * 0.10))}
+            "absent": max(5, int(limit * 0.10)),
+            "stated": max(6, int(limit * 0.20))}
 
 
 def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
@@ -231,7 +255,10 @@ def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
     # A note with no date of its own cannot say which value is current, so a subject it
     # states is left out of this family entirely: answering from the dated notes alone would
     # print a "current" value the corpus cannot establish.
-    by_term: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
+    # One pass over every clause that carries a number, shared by the three families that ask
+    # about one: recency, supersede and stated. It keeps the clause, because whether a number
+    # stands on its own (stated) is a question about the text around it.
+    by_term: dict[str, list[tuple[str, str, str, str]]] = defaultdict(list)
     undated_terms: set[str] = set()
     corpus_text = " ".join(f"{d.get('title', '')} {d['text']}" for d in docs).lower()
     for d in docs:
@@ -244,11 +271,9 @@ def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
                 label = _label_before(clause, value, own_text)
                 if not label or len(label) < 5 or label in UNIT_WORDS:
                     continue
-                if df.get(label, 0) > 3:
-                    continue
                 if not d.get("date"):
                     undated_terms.add(label)
-                by_term[label].append((d.get("date") or "", d["id"], value))
+                by_term[label].append((d.get("date") or "", d["id"], value, clause))
     rec = 0
     recency_terms: set[str] = set()
     for term in sorted(by_term, key=lambda t: hashlib.sha1((seed + t).encode()).hexdigest()):
@@ -256,14 +281,16 @@ def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
             break
         if term in undated_terms or term in UNIT_WORDS or term in GENERIC or term in WEAK:
             continue
+        if df.get(term, 0) > 3:
+            continue      # a label in more than three notes does not name one subject
         # only a word the corpus itself uses as a noun becomes a subject, or the question
         # reads "What is the current filed?" instead of "What is the timeout?"
         if not _nounish(term, corpus_text):
             continue
         rows = sorted(set(by_term[term]))
-        if len({v for _, _, v in rows}) < 2 or len({i for _, i, _ in rows}) < 2:
+        if len({v for _, _, v, _ in rows}) < 2 or len({i for _, i, _, _ in rows}) < 2:
             continue
-        newest_date, newest_id, newest_value = rows[-1]
+        newest_date, newest_id, newest_value, _ = rows[-1]
         question = f"What is the current {term}?"
         if _norm(question) in seen:
             continue
@@ -283,14 +310,16 @@ def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
             continue
         if term in GENERIC or term in WEAK or term in UNIT_WORDS or not _nounish(term, corpus_text):
             continue
+        if df.get(term, 0) > 3:
+            continue
         rows = sorted(set(by_term[term]))
         if len(rows) < 2:
             continue
-        newest_date, newest_id, newest_value = rows[-1]
+        newest_date, newest_id, newest_value, _ = rows[-1]
         earlier = [r for r in rows if r[2] != newest_value]
         if not earlier:
             continue
-        prev_date, prev_id, prev_value = earlier[-1]
+        prev_date, prev_id, prev_value, _ = earlier[-1]
         if prev_id == newest_id:
             continue  # one note states both values: there is no earlier note to point at
         question = f"What was the {term} before we changed it to {newest_value}?"
@@ -315,6 +344,50 @@ def generate(docs: list[dict], limit: int = 40, seed: str = "") -> list[dict]:
         if term.lower() in corpus_text:
             continue
         add("absent", f"What did I decide about {term}?", "not in the corpus", [])
+
+    # stated: a field and a subject, where exactly one note states a number for that pair.
+    # Every family above asks for words the note shares with the question, so a bag of words
+    # answers them, and when several notes share those words the question is a tie no ranking
+    # can settle (docs/ceiling.md). This one asks for a value: the notes that discuss the
+    # subject without stating a number are the wrong answer rather than a coin flip, so the
+    # question is decidable and the answer has to be found rather than matched.
+    if len(qs) < limit:
+        by_id = {d["id"]: d for d in docs}
+        groups: dict[tuple[str, tuple[str, ...]], list[tuple[str, str, str]]] = defaultdict(list)
+        for field, rows in by_term.items():
+            if field in GENERIC or field in WEAK or field in UNIT_WORDS or len(field) < 4:
+                continue
+            if df.get(field, 0) < 2:
+                continue          # a field nobody else mentions makes the question trivial
+            for _, doc_id, value, clause in rows:
+                if len(value) < 2 or not _clean_number(clause, value):
+                    continue
+                d = by_id.get(doc_id)
+                if not d:
+                    continue
+                anchor_text = _anchor(d["title"], df, field)
+                anchor = tuple(sorted(anchor_text.split()))
+                if len(anchor) < 2 or any(df.get(w, 0) < 2 for w in anchor):
+                    continue      # a subject mentioned in one note makes the question trivial
+                groups[(field, anchor)].append((doc_id, value, anchor_text))
+        st = 0
+        for key in sorted(groups, key=lambda k: hashlib.sha1(
+                (seed + "v" + k[0] + " ".join(k[1])).encode()).hexdigest()):
+            if st >= cap["stated"] or len(qs) >= limit:
+                break
+            members = groups[key]
+            if len({m[0] for m in members}) != 1:
+                continue      # more than one note states a number for this pair: a tie again
+            doc_id, value, anchor_text = members[0]
+            if doc_id not in by_id:
+                continue
+            field = key[0]
+            question = f"What is the {field} in the note about {anchor_text}?"
+            if _norm(question) in seen:
+                continue
+            seen.add(_norm(question))
+            add("stated", question, value, [doc_id])
+            st += 1
 
     return qs[:limit]
 

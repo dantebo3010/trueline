@@ -46,10 +46,13 @@ NOUNS = ["anchor", "beacon", "cairn", "delta", "estuary", "ferry", "gantry", "ha
          "inlet", "jetty", "kestrel", "ledger", "mast", "navigator", "orchard", "pier",
          "quarry", "rudder", "sextant", "trawler", "upland", "valley", "wharf", "yardarm"]
 
-FIELDS = [("retention window", "days"), ("ingest timeout", "seconds"), ("batch size", "records"),
-          ("alert threshold", "percent"), ("queue depth", "messages"), ("refresh interval", "minutes"),
-          ("shard count", "shards"), ("page limit", "rows"), ("retry budget", "attempts"),
-          ("cache size", "megabytes")]
+# One word each, because a question generator names a field by the noun in front of its number:
+# "the retention is 121 days" gives "retention", while "the retention window for X is 121" gives
+# "project", which is what the note is about rather than the field it states.
+FIELDS = [("retention", "days"), ("timeout", "seconds"), ("batch", "records"),
+          ("threshold", "percent"), ("queue", "messages"), ("interval", "minutes"),
+          ("shards", "shards"), ("page", "rows"), ("retry", "attempts"),
+          ("cache", "megabytes")]
 
 # Ten concerns, each long enough to be a real paragraph. The point of the length is the point of
 # the corpus: a note has to be long enough that one sentence inside it is hard to find.
@@ -109,9 +112,9 @@ PARAGRAPHS = [
 
 STANDUP = ("Standup note. We spent most of it on the {field} for the {name} project and left it "
            "open, because the number depends on the migration landing first. No value agreed "
-           "today. Two people think it should come down and one thinks it should stay where it "
-           "is. Action: bring the {field} back once the migration is done, and do not guess at "
-           "it in the meantime.")
+           "today. Two people think the {field} should come down and one thinks it should stay "
+           "where it is. Action: bring the {field} back once the migration is done, and do not "
+           "guess at it in the meantime.")
 
 REVIEW = ("Review note for the {name} project. The {field} came up again and we did not settle "
           "it. The argument for changing it is that the current setting was chosen before the "
@@ -139,7 +142,7 @@ def build(out: Path, projects: int = 40, seed: int = 11) -> dict:
         gold_id = doc_id(Path(gold_path))
         paragraphs = [p for p in PARAGRAPHS]
         rng.shuffle(paragraphs)
-        fact = (f"The {field} for the {name} project is {value} {unit}. We settled it after the "
+        fact = (f"The {field} is {value} {unit} for the {name} project. We settled it after the "
                 f"{name} review, and the number above is the one that is in force.")
         body = paragraphs[:9]
         body.insert(rng.randrange(len(body) + 1), fact)

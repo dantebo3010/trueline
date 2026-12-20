@@ -48,21 +48,22 @@ class HardCorpusTest(unittest.TestCase):
         self.assertEqual(body["notes_carrying_the_answer"]["max"], 1)
         # the numbers docs/ceiling.md prints
         self.assertEqual(body["chance"]["recall"], 0.025)
-        self.assertEqual(body["document"]["recall"], 0.5)
-        self.assertEqual(body["chunked"]["recall"], 0.725)
+        self.assertEqual(body["document"]["recall"], 0.6)
+        self.assertEqual(body["chunked"]["recall"], 0.925)
         self.assertLess(body["chance"]["recall"], body["document"]["recall"])
         self.assertLess(body["document"]["recall"], body["chunked"]["recall"])
 
-    def test_the_generated_question_set_is_still_tied(self) -> None:
-        # the honest half of the finding: this corpus does not fix the generator's questions,
-        # it shows where the generator stops. Pinned so the day it changes, the doc changes.
+    def test_the_generated_question_set_has_decidable_questions_that_fail(self) -> None:
+        # What the `stated` family buys, and the reason it exists: before it, every question a
+        # ranking could decide passed on this corpus, so recall here could not tell a retriever
+        # from a coin. Pinned so the day it changes, docs/ceiling.md changes with it.
         body = json.loads(run("-m", "tools.ceiling", "--folder", str(self.notes), "--json"))
         self.assertEqual(len(body), 1)
         m = body[0]
-        self.assertEqual(m["scored"], 65)
-        self.assertEqual(m["tied"], 45)
-        self.assertEqual(m["decided"], 20)
-        self.assertEqual(m["decided_passed"], 20)
+        self.assertEqual(m["scored"], 92)
+        self.assertEqual(m["tied"], 58)
+        self.assertEqual(m["decided"], 34)
+        self.assertEqual(m["decided_passed"], 29)
 
 
 if __name__ == "__main__":

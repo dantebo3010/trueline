@@ -7,6 +7,30 @@ fixtures. A figure whose corpus is not one of those does not belong here.
 
 ## Unreleased
 
+### A question family that asks for a value, not for words
+All six families asked for words a note shares with the question, so on a corpus where a subject
+states one number and several notes discuss it without stating one, none of them asked the
+question a person would ask: the lexical family could only produce a tie or a triviality.
+
+`stated` is the seventh, and it asks for a value: "what is the retention in the note about jetty
+hollow". It fires only where exactly one note states a number for one field and subject and at
+least one other note mentions that subject, so the notes that discuss the subject without
+stating a number are wrong rather than tied. It is generated last and given its own capacity
+rather than a share taken from the other families, so a corpus where it finds nothing keeps
+every question id, split and recall it had.
+
+On the hard corpus it adds 29 questions. Scored questions go 65 -> 92, questions a ranking can
+decide go 20 -> 34, and 29 of those pass: five decidable questions now fail, where before the
+family there were none. On every other corpus in this repository it changes nothing at all:
+demo 56 questions, quotes 21, quotes-imported 58, code 11, transcripts 9, pdf 7, team-notes 25,
+wide 364, with the same ids, the same split digests and the same recall.
+
+The hard corpus's fact sentence changed with it, to "the retention is 121 days for the pewter
+gantry project" with one-word fields, because the label extractor names a field by the noun in
+front of its number and "the retention window for X is 121" gives it "project". That moves the
+ablation above: document 0.50 -> 0.60 and chunked 0.72 -> 0.93, so chunking is worth +0.33 and
+the gap to chance is +0.57.
+
 ### The last word of every sentence was indexed with its full stop
 `bm25.tokenize` kept a full stop as part of a token, because a dot belongs inside one for
 `node.js` and `1.5`. It also ends every sentence, so a note that said "a childhood he was told
@@ -55,11 +79,11 @@ retrievers on the same forty questions at k=5:
 | retriever | recall@5 |
 |---|---|
 | five notes at random | 0.03 |
-| BM25 over whole notes, the gate's arm C | 0.50 |
-| BM25 over 100-word windows, mapped back to the note | 0.72 |
+| BM25 over whole notes, the gate's arm C | 0.60 |
+| BM25 over 100-word windows, mapped back to the note | 0.93 |
 
-The corpus separates a retriever from chance by 0.47, and the second gap prices the "chunk long
-notes before indexing" rule at +0.22. The only difference between those two rows is where the
+The corpus separates a retriever from chance by 0.57, and the second gap prices the "chunk long
+notes before indexing" rule at +0.33. The only difference between those two rows is where the
 windows are cut, which makes this the first ablation here that isolates length, so the rule's
 basis in `trueline_gate/rules.py` moves from `hypothesis` to `measured`.
 
