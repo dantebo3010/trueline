@@ -39,6 +39,9 @@ A first-time contributor gets one welcome comment pointing at `CONTRIBUTING.md`,
 is switched on for every non-draft pull request, so a pull request that passes every required
 check merges itself with a merge commit.
 
+### Text encoding
+Text extraction reports invalid UTF-8 as an encoding skip instead of indexing replacement characters.
+
 ## 0.4.1
 
 ### The registry marker this page claimed to carry

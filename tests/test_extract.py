@@ -17,6 +17,16 @@ class ExtractTest(unittest.TestCase):
     def setUp(self) -> None:
         self.dir = Path(tempfile.mkdtemp(prefix="trueline-extract-"))
 
+    def test_invalid_utf8_is_reported_instead_of_indexing_replacement_characters(self):
+        for suffix in (".md", ".py", ".html", ".vtt"):
+            with self.subTest(suffix=suffix):
+                path = self.dir / ("note" + suffix)
+                path.write_bytes("café".encode("latin-1"))
+                self.assertEqual(ex.extract(path), ("", "encoding"))
+        path = self.dir / "utf8.md"
+        path.write_text("café", encoding="utf-8")
+        self.assertEqual(ex.extract(path), ("café", "ok"))
+
     def test_html_drops_script_and_keeps_text(self) -> None:
         p = self.dir / "a.html"
         p.write_text("<html><body><h1>Runbook</h1><script>bad()</script>"
