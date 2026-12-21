@@ -298,6 +298,11 @@ def init(folder: str, limit: int = 0, state: Path = STATE, force: bool = False,
 
 # ------------------------------------------------------------------------ run
 
+NO_RETRIEVAL = "no scored retrieval questions"
+MORE_NOTES = ("For cross-note questions, state a subject in one note and discuss it in another note, "
+              "then rebuild the baseline.")
+
+
 def run(folder: str, state: Path = STATE, k: int = K, full: bool = False) -> dict:
     questions, baseline = load_questions(state), load_baseline(state)
     snap = snapshot(folder, state)
@@ -321,6 +326,8 @@ def _verdict(results: dict) -> str:
               (("C", "bm25"), ("B", "dense"), ("D", "hybrid")) if arm in results}
     if not scores:
         return "no arm could run on this machine"
+    if all(results[arm]["n"] == 0 for arm in results):
+        return NO_RETRIEVAL
     singles = {n: s for n, s in scores.items() if n != "hybrid"}
     best_single = max(singles, key=lambda n: singles[n])
     if "hybrid" in scores:
@@ -336,7 +343,7 @@ def _verdict(results: dict) -> str:
 
 
 def _prescription(dev_qs: list[dict], fast: dict, corpus: Corpus, snap: dict) -> list[str]:
-    out = []
+    out = [] if fast["n"] else [MORE_NOTES]
     counting = [q for q in dev_qs if q["family"] == "counting"]
     if counting:
         cpass = sum(1 for q in counting if fast["per"][q["id"]].get("pass"))

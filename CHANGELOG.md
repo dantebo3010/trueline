@@ -7,6 +7,8 @@ fixtures. A figure whose corpus is not one of those does not belong here.
 
 ## Unreleased
 
+- When no retrieval questions are scored, init and run explain how to add cross-note material instead of recommending a retriever.
+
 ### An accented word is folded before it is matched, and an old baseline needs a re-init
 `bm25.tokenize` matched with `[a-z0-9][a-z0-9'+#._-]*`, which is ASCII only, so every letter with
 a diacritic acted as a word separator: `Zürich` was indexed as `z` and `rich`, and a note saying
