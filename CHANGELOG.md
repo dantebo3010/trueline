@@ -5,6 +5,21 @@ Xeon 8375C, 2 GB RAM, Python 3.10), on a corpus the repository can rebuild: the 
 from `demo/make_demo.py`, 4,000 and 50,000 documents from `tools/make_wide.py`, or the
 fixtures. A figure whose corpus is not one of those does not belong here.
 
+## Unreleased
+
+### The bar is checked by a workflow now, not by a reply
+`tools/pr_guard.py` runs on every pull request and posts one comment naming what
+`CONTRIBUTING.md` still wants: a behaviour change with no test, a behaviour change with no
+CHANGELOG line, a dependency added to the fast path, and a number in the README or the fixtures
+changed without the command that printed it. It reads the changed file names, the description
+and two copies of `pyproject.toml` through the API and compares them as text, so a pull request
+from a fork is described without its code being run. When the list is empty, the comment is
+taken back.
+
+A first-time contributor gets one welcome comment pointing at `CONTRIBUTING.md`, and auto-merge
+is switched on for every non-draft pull request, so a pull request that passes every required
+check merges itself with a merge commit.
+
 ## 0.4.1
 
 ### The registry marker this page claimed to carry

@@ -1,0 +1,157 @@
+name: contribution-guard
+
+# The two things a pull request needs before a person reads it, done by the platform instead
+# of by hand: a comment saying what CONTRIBUTING.md still wants, and auto-merge switched on so
+# the pull request merges itself the moment the required checks pass.
+#
+# `pull_request_target` because commenting needs a write token, and a pull request from a fork
+# gets a read-only one. Nothing here checks out or runs the pull request's code: the changed
+# file names, the description and two copies of pyproject.toml are read through the API and
+# compared as text by `tools/pr_guard.py`, which is the base branch's own copy of that file.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: contribution-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    name: contribution-guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Read what changed, without running it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          repo="${{ github.repository }}"
+          head_repo="${{ github.event.pull_request.head.repo.full_name }}"
+          base_sha="${{ github.event.pull_request.base.sha }}"
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          gh api --paginate "repos/$repo/pulls/${{ github.event.pull_request.number }}/files" \
+            --jq '.[].filename' > /tmp/files.txt
+          gh api "repos/$repo/contents/pyproject.toml?ref=$base_sha" --jq '.content' \
+            | base64 -d > /tmp/pyproject.base.toml
+          gh api "repos/$head_repo/contents/pyproject.toml?ref=$head_sha" --jq '.content' \
+            | base64 -d > /tmp/pyproject.head.toml
+          printf '%s' "${PR_BODY:-}" > /tmp/body.txt
+          echo "changed files: $(wc -l < /tmp/files.txt)"
+
+      - name: Check the bar
+        id: check
+        run: |
+          set +e
+          python -m tools.pr_guard \
+            --files-from /tmp/files.txt \
+            --body-file /tmp/body.txt \
+            --pyproject-base /tmp/pyproject.base.toml \
+            --pyproject-head /tmp/pyproject.head.toml > /tmp/guard.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat /tmp/guard.md
+
+      - name: Say what is missing, or take the comment back
+        uses: actions/github-script@v7
+        env:
+          FINDINGS: /tmp/guard.md
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- trueline-guard -->';
+            let body = '';
+            try { body = fs.readFileSync(process.env.FINDINGS, 'utf8').trim(); } catch (e) {}
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number, per_page: 100,
+            });
+            const mine = comments.find((c) => c.body && c.body.includes(marker));
+            if (!body) {
+              if (mine) {
+                await github.rest.issues.deleteComment({ owner, repo, comment_id: mine.id });
+                core.info('nothing missing now, so the earlier comment is gone');
+              }
+              return;
+            }
+            if (mine) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+              core.info('updated the existing comment');
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+              core.info('posted the comment');
+            }
+
+      - name: Fail when something is missing
+        if: steps.check.outputs.code != '0'
+        run: |
+          echo "this pull request is missing something CONTRIBUTING.md asks for; the comment says what"
+          exit 1
+
+  welcome:
+    if: >-
+      github.event.action == 'opened' &&
+      contains(fromJSON('["FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR", "NONE"]'),
+               github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- trueline-welcome -->';
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner, repo, issue_number, per_page: 100,
+            });
+            if (comments.some((c) => c.body && c.body.includes(marker))) return;
+            const body = [
+              marker,
+              'Thanks for the pull request.',
+              '',
+              '`CONTRIBUTING.md` is short and worth reading before I do: the bar is that a change catches a regression the gate misses today, and the numbers on the page have to match the commands that print them.',
+              '',
+              'What to expect: I read every pull request myself. The first reply is usually about the measurement rather than the style, merges are merge commits so your commit stays yours, and when a check is red its message names the sentence or the assertion it read.',
+              '',
+              'If something in the repository is unclear, say so here and I will fix the document rather than only answer the question.',
+            ].join('\n');
+            await github.rest.issues.createComment({ owner, repo, issue_number, body });
+
+  auto-merge:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            // The platform's own auto-merge, switched on for the author. From here the pull
+            // request merges itself when the required checks pass, with a merge commit.
+            const query = `mutation($input: EnablePullRequestAutoMergeInput!) {
+              enablePullRequestAutoMerge(input: $input) { clientMutationId }
+            }`;
+            try {
+              await github.graphql(query, {
+                input: {
+                  pullRequestId: context.payload.pull_request.node_id,
+                  mergeMethod: 'MERGE',
+                },
+              });
+              core.info('auto-merge is on: this pull request merges when the required checks pass');
+            } catch (error) {
+              core.info('auto-merge was not switched on: ' + error.message);
+            }
