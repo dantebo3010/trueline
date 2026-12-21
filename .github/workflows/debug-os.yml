@@ -44,3 +44,15 @@ jobs:
       - name: repeat
         shell: bash
         run: python -m unittest tests.test_ceiling tests.test_hard -v || true
+      - name: introspect
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, json, sys
+          sys.path.insert(0, "tools")
+          import ceiling
+          from trueline_gate import ingest, qgen
+          print("INGEST", [n for n in dir(ingest) if not n.startswith("_")])
+          print("QGEN", [n for n in dir(qgen) if not n.startswith("_")])
+          print("CEILING", [n for n in dir(ceiling) if not n.startswith("_")])
+          PY
