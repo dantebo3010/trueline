@@ -5,7 +5,7 @@ Xeon 8375C, 2 GB RAM, Python 3.10), on a corpus the repository can rebuild: the 
 from `demo/make_demo.py`, 4,000 and 50,000 documents from `tools/make_wide.py`, or the
 fixtures. A figure whose corpus is not one of those does not belong here.
 
-## Unreleased
+## 0.4.2
 
 - When no retrieval questions are scored, init and run explain how to add cross-note material instead of recommending a retriever.
 

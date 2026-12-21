@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "trueline-gate"
-version = "0.4.1"
+version = "0.4.2"
 description = "A keyless regression test for retrieval: gate a corpus change in CI, name the cause, prescribe the fix."
 readme = "README.md"
 requires-python = ">=3.10"
