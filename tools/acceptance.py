@@ -35,9 +35,9 @@ SKIP = {
     "git commit": "no repository to commit into in the temp workspace",
     "mypkg.index": "a placeholder module the README explains rather than ships",
     # `pip install trueline-gate` resolves to a local build here only because this checkout is
-    # installed under that name, so running it would prove nothing about PyPI. It is checked
-    # for real below, against the index, and reports that the package is not published yet.
-    "pip install trueline-gate": "not on PyPI yet; checked against the index below",
+    # installed under that name, so running it would prove nothing about the index. The index
+    # itself is checked below, because the page now installs by name and nothing else.
+    "pip install trueline-gate": "this checkout is already installed under that name; the index is checked below",
     "--judge": "needs TRUELINE_LLM_URL, which this box does not have",
     "--baseline-ref": "needs a git remote; the retrieval-gate workflow runs it with one",
 }
@@ -188,33 +188,14 @@ def stranger_checks(runner: Runner, bin_dir: Path, work: Path) -> None:
           d.returncode not in (0, 1) and "verdict=error" in d.stdout,
           f"exit {d.returncode}: " + d.stdout[-160:])
 
-    # is the package actually on PyPI? a local install under the same name must not be
-    # mistaken for one
+    # is the package actually on the index? a local install under the same name must not be
+    # mistaken for one, and the page installs by name, so the index has to serve it
     probe = subprocess.run([str(bin_dir / "pip"), "download", "--no-deps", "--dest",
                             str(work / ".probe"), "trueline-gate"],
                            capture_output=True, text=True, timeout=180)
-    published = probe.returncode == 0
-    readme = (ROOT / "README.md").read_text()
-    if published:
-        check("pip install trueline-gate resolves from the index", True)
-    else:
-        # Not on PyPI: the README must not send anyone there, and the route it does give
-        # must be a URL that exists.
-        bare = "pip install trueline-gate" in readme or "pip install 'trueline-gate" in readme
-        check("the README does not tell a reader to pip install from PyPI while the package is not there",
-              not bare, "the README carries a PyPI install line the index cannot serve")
-        wheel = re.search(r"https://github\.com/[^\s)]+/releases/download/[^\s)]+\.whl", readme)
-        if not wheel:
-            check("the README gives a release wheel URL", False, "no release asset URL found")
-        else:
-            import urllib.request
-            try:
-                with urllib.request.urlopen(wheel.group(0), timeout=60) as r:
-                    size = len(r.read())
-                check("the release wheel URL in the README resolves", r.status == 200 and size > 10000,
-                      f"status {r.status}, {size} bytes")
-            except Exception as exc:                     # noqa: BLE001 - reported, not raised
-                check("the release wheel URL in the README resolves", False, str(exc)[:160])
+    detail = "" if probe.returncode == 0 else \
+        (probe.stderr or probe.stdout).strip().splitlines()[-1][:160]
+    check("pip install trueline-gate resolves from the index", probe.returncode == 0, detail)
 
     # a sampled run on a moved corpus must not pass
     e = subprocess.run([trueline, "--state", str(work / ".trueline-demo"), "gate",

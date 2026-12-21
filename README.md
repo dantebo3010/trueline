@@ -46,17 +46,15 @@ The fourth verb is `explain`. When a question breaks, the gate prints its id, an
 corpus, so the id to paste is the one the gate printed rather than one from this page.
 
 ```bash
-# the released wheel, straight from the GitHub Release (no account, no token)
-pip install https://github.com/phanindrasai27/trueline/releases/download/v1.1.0/trueline_gate-0.3.0-py3-none-any.whl
-
-# or from source, at the same tag
-git clone --branch v1.1.0 https://github.com/phanindrasai27/trueline && cd trueline && pip install .
+pip install trueline-gate
 ```
 
 The package name is **`trueline-gate`, not `trueline`**: there is
 an unrelated, dormant `trueline` on PyPI (a spec-driven-development tool for Claude Code),
 and `pip install trueline` gets you that one, along with a `trueline` command of its own.
-It is not on PyPI yet, so install it from the release as above; see
+The name is the only route this page gives. A release-asset URL is a second copy of the
+version, and 0.3.0 is what that cost: one number, two wheels, two different builds, and no way
+for a reader to tell which one they had. See
 [the troubleshooting note](#pip-install-trueline-installed-something-else).
 
 ## What the numbers are, from runs in this repo
@@ -251,7 +249,7 @@ The baseline records the median retrieval time per question and every gate print
 - uses: actions/checkout@v4
 - uses: actions/setup-python@v5
   with: { python-version: "3.11" }
-- uses: phanindrasai27/trueline@v1.1.0
+- uses: phanindrasai27/trueline@v1.3.0
   with:
     folder: notes          # what to index
     state: .trueline       # where the baseline lives, committed
@@ -292,7 +290,7 @@ Both are written from the same run as the terminal output, so they cannot disagr
 
 ## pip install trueline installed something else
 
-That is the other project. `trueline` on PyPI is a dormant spec-driven-development tool for Claude Code, published since July 2026, and it also ships a `trueline` command. This package is **`trueline-gate`**, and it is not on PyPI yet, so it is installed from the release wheel above rather than by name:
+That is the other project. `trueline` on PyPI is a dormant spec-driven-development tool for Claude Code, published since July 2026, and it also ships a `trueline` command. This package is **`trueline-gate`**, so the install is by that name:
 
 ```bash
 pip uninstall trueline

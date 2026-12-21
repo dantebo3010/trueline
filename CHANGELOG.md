@@ -5,7 +5,19 @@ Xeon 8375C, 2 GB RAM, Python 3.10), on a corpus the repository can rebuild: the 
 from `demo/make_demo.py`, 4,000 and 50,000 documents from `tools/make_wide.py`, or the
 fixtures. A figure whose corpus is not one of those does not belong here.
 
-## Unreleased
+## 0.4.0
+
+### The version moves, because 0.3.0 named two different wheels
+The PyPI upload of 0.3.0 was built from `2637897`, and the wheel attached to the `v1.1.0`
+release under the same name was built from `8571656`. One number named two files, and nothing on
+either page told a reader which one `pip install` would hand them. The release assets are gone,
+the page's install instruction is the package name and nothing else, and the number moves so the
+two cannot be confused again. The library code is the same as the 0.3.0 upload; what changed is
+the version, the install line, and the checks that keep a second copy of the version from
+creeping back.
+
+The 0.4.0 files on PyPI and the 0.4.0 assets on the release come from one build of one commit,
+so `trueline_gate-0.4.0-py3-none-any.whl` names one file wherever it is found.
 
 ### A question family that asks for a value, not for words
 All six families asked for words a note shares with the question, so on a corpus where a subject
@@ -218,8 +230,9 @@ New counts, measured: demo 56 (46 dev, 10 sealed), team-notes 25 (21 dev, 4 seal
 (9 dev, 0 sealed); quotes 21, code 11, pdf 7 and the wide corpus 364 (291 dev, 73 sealed, split
 b4dc1b027c97) unchanged.
 
-0.3.0 is the version to publish to PyPI first. The publish job stays behind `publish: true`
-until a trusted publisher is configured on PyPI; until then a tag is a version marker.
+0.3.0 was the first version published to PyPI, on 2026-12-21, from `2637897`. The publish job
+stays behind `publish: true`, so a tag on its own is a version marker and publishing is a
+dispatch.
 
 ## 0.2.0
 
