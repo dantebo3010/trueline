@@ -20,39 +20,23 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import collections, hashlib, json, subprocess, sys, tempfile
+          import hashlib, json, os, subprocess, sys, tempfile
           from pathlib import Path
+          print("HASHRAND", sys.flags.hash_randomization, hash("trueline"), os.environ.get("PYTHONHASHSEED"))
           def h(s):
               return hashlib.sha256(s.encode()).hexdigest()[:16]
           def dump(name, folder):
               state = Path(tempfile.mkdtemp()) / "state"
               r = subprocess.run([sys.executable, "trueline", "--state", str(state), "init", "--folder", str(folder)], capture_output=True, text=True)
-              print(name, "init rc", r.returncode, r.stdout[-300:], r.stderr[-300:])
+              print(name, "init rc", r.returncode, r.stdout[-200:])
               qs = [json.loads(x) for x in (state / "questions.jsonl").read_text().splitlines() if x.strip()]
-              print(name, "NQUESTIONS", len(qs))
-              keys = sorted({k for q in qs for k in q})
-              for k in keys:
-                  vals = [json.dumps(q.get(k), sort_keys=True) for q in qs]
-                  print(name, "FIELD", k, sum(len(v) for v in vals), h(chr(10).join(vals)))
-              base = json.loads((state / "baseline.json").read_text())
-              print(name, "BASEKEYS", sorted(base))
-              for k in sorted(base):
-                  v = base[k]
-                  if not isinstance(v, (dict, list)):
-                      print(name, "BASE", k, v)
-              pq = base.get("per_question") or base.get("questions") or []
-              print(name, "PERQ type", type(pq).__name__, len(pq) if hasattr(pq, "__len__") else pq)
-              if isinstance(pq, list) and pq:
-                  print(name, "PERQ0", json.dumps(pq[0], sort_keys=True)[:500])
-                  fails = [x for x in pq if isinstance(x, dict) and not x.get("passed", x.get("pass", x.get("ok", True)))]
-                  print(name, "FAILS", len(fails), [x.get("id") or x.get("question_id") for x in fails])
-                  for x in fails:
-                      print(name, "FAILROW", json.dumps(x, sort_keys=True)[:800])
-              docs = [json.loads(x) for x in (state / "corpus" / "documents.jsonl").read_text().splitlines() if x.strip()]
-              print(name, "NDOCS", len(docs))
-              for k in sorted({k for d in docs for k in d}):
-                  vals = [json.dumps(d.get(k), sort_keys=True) for d in docs]
-                  print(name, "DOCFIELD", k, sum(len(v) for v in vals), h(chr(10).join(vals)))
+              for fam in sorted({q.get("family") for q in qs}):
+                  rows = [q for q in qs if q.get("family") == fam]
+                  for k in ["question", "answer", "sources", "id"]:
+                      vals = [json.dumps(q.get(k), sort_keys=True) for q in rows]
+                      print(name, "FAMILY", fam, k, len(rows), sum(len(v) for v in vals), h(chr(10).join(vals)))
+              for q in sorted(qs, key=lambda x: x.get("id", "")):
+                  print(name, "QROW", q.get("family"), q.get("id"), len(q.get("question", "")), len(q.get("answer", "")), h(q.get("question", "")), h(q.get("answer", "")))
           subprocess.run([sys.executable, "demo/make_demo.py"], check=True)
           dump("demo", "demo/corpus-v1")
           try:
