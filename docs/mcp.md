@@ -108,6 +108,18 @@ evidence behind the fix. What it does not learn is whether the answer reads well
 this tool does not look at answers; `trueline answers` is the separate verb for that, and
 it is not exposed over MCP on purpose.
 
+## Where it is listed
+
+- The official MCP Registry: `io.github.phanindrasai27/trueline`, published from the `server.json` at the root of this repository. Search it at https://registry.modelcontextprotocol.io, or read the metadata directly:
+
+  ```bash
+  curl "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.phanindrasai27/trueline"
+  ```
+
+- Glama: https://glama.ai/mcp/servers/phanindrasai27/trueline — the tool definitions and a quality score, and the MCP Inspector there runs the server without a local install.
+
+Both read the PyPI package, so the version they describe is the version `pip install trueline-gate` gives you.
+
 ## Determinism
 
 Two gates on the same corpus give the same verdict, the same questions and the same causes:

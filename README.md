@@ -280,6 +280,8 @@ trueline-mcp          # MCP over stdio, four tools, no model
 
 Each tool shells out to the same CLI, so the MCP answer is the CLI answer; there is no second implementation to drift. Client configuration for Claude Code and Cursor, and a worked run where an agent gates a corpus, sees the failure and reads the cause, are in [docs/mcp.md](docs/mcp.md).
 
+The server is listed in the official MCP Registry as `io.github.phanindrasai27/trueline`, and on [Glama](https://glama.ai/mcp/servers/phanindrasai27/trueline), where the tool definitions can be read and the server tried in a browser before installing anything.
+
 The verdict also goes where the reviewer is:
 
 ```bash
