@@ -19,13 +19,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
-PYPROJECT = ROOT / "pyproject.toml"
 DEMO = ROOT / "demo"
 TRUELINE = ROOT / "trueline"
 
@@ -162,28 +159,17 @@ class ReadmeNumbersTest(unittest.TestCase):
                 f"README.md:{line} says {said} for {sentence!r}, but the ablation printed {printed_here}",
             )
 
-    def test_the_wheel_url_is_the_current_version_and_downloads(self) -> None:
-        m, line, sentence = anchor(r"pip install (https://github\.com/\S+/releases/download/\S+\.whl)")
-        url = m.group(1)
-        version = re.search(r'^version = "([^"]+)"', PYPROJECT.read_text(), re.M).group(1)
-        self.assertEqual(
-            url.rsplit("/", 1)[-1], f"trueline_gate-{version}-py3-none-any.whl",
-            f"README.md:{line} installs {sentence!r}, which is not the wheel for version {version} "
-            "in pyproject.toml, so `pip install` there gets the wrong file or a 404",
+    def test_the_install_line_is_the_package_by_name(self) -> None:
+        text = README.read_text()
+        installs = [line.strip() for line in text.splitlines()
+                    if line.strip().startswith("pip install trueline-gate")]
+        self.assertTrue(installs, "README.md no longer shows `pip install trueline-gate`")
+        self.assertNotIn(
+            "releases/download", text,
+            "README.md points at a release asset again. The version is stated in pyproject.toml "
+            "and the package is installed by name, so a second URL is a second copy of the "
+            "version, which is how 0.3.0 came to name two different wheels",
         )
-        request = urllib.request.Request(url, method="GET", headers={"Accept": "application/octet-stream"})
-        try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-                status, size = response.status, len(response.read())
-        except urllib.error.HTTPError as error:
-            self.fail(
-                f"README.md:{line} tells a stranger to run {sentence!r}, and that URL answers "
-                f"HTTP {error.code}: {url}"
-            )
-        except urllib.error.URLError as error:
-            self.skipTest(f"no network to download {url}: {error.reason}")
-        self.assertEqual(status, 200, f"README.md:{line}: {url} answered HTTP {status}")
-        self.assertGreater(size, 1024, f"README.md:{line}: {url} returned {size} bytes, which is not a wheel")
 
 
 if __name__ == "__main__":
