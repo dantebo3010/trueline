@@ -21,6 +21,9 @@ the corpus did not move. Re-run `trueline init --force` deliberately, in a commi
 the new baseline is a decision someone made rather than a diff nobody read; the README's
 re-baseline paragraph is the one to follow.
 
+### Skipped folders
+Ingestion reports skipped hidden and symlinked directories with relative paths. Known exclusions such as .git remain quiet.
+
 ### The bar is checked by a workflow now, not by a reply
 `tools/pr_guard.py` runs on every pull request and posts one comment naming what
 `CONTRIBUTING.md` still wants: a behaviour change with no test, a behaviour change with no
