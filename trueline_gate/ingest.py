@@ -141,7 +141,7 @@ def ingest(vault: Path, out: Path, level: str = "L3") -> dict:
             if status != "ok":
                 skipped.setdefault(status, []).append(rel.as_posix())
                 continue
-            meta, body = parse_frontmatter(raw)
+            meta, body = parse_frontmatter(chr(10).join(raw.splitlines()))
             body = body.strip()
             if not body:
                 continue  # empty shells carry no evidence
