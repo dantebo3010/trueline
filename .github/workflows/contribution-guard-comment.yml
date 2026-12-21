@@ -38,12 +38,21 @@ jobs:
             const fs = require('fs');
             const { owner, repo } = context.repo;
             const run = context.payload.workflow_run;
-            const pr = (run.pull_requests || [])[0];
-            if (!pr) {
-              core.info('this run is not attached to a pull request; nothing to do');
-              return;
+            // A run from a fork does not fill in `workflow_run.pull_requests`, so a comment that
+            // trusted it did nothing at all on the first three pull requests from outside. Ask
+            // which pull request the commit belongs to instead.
+            let issue_number = ((run.pull_requests || [])[0] || {}).number;
+            if (!issue_number) {
+              const associated = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                owner, repo, commit_sha: run.head_sha,
+              });
+              const open = associated.data.filter((p) => p.state === 'open');
+              if (!open.length) {
+                core.info('no open pull request for ' + run.head_sha + '; nothing to do');
+                return;
+              }
+              issue_number = open[0].number;
             }
-            const issue_number = pr.number;
             const pull = await github.rest.pulls.get({ owner, repo, pull_number: issue_number });
 
             const GUARD = '<!-- trueline-guard -->';
