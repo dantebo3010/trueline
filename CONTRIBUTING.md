@@ -113,6 +113,14 @@ required checks. It posts one comment naming anything on the list above that the
 missing, and takes that comment back once nothing is missing. A pull request that passes every
 required check merges itself, so a red check is the only thing between a change and `main`.
 
+A branch does not have to be up to date with `main` before it merges. That is deliberate: a
+pull request from a fork cannot be updated from this side, so requiring it stalls every outside
+contributor until its author happens to push again. The cost is merge skew: two pull requests can
+each pass against slightly different bases, and the second merges onto a base it never ran
+against. If that ever breaks `main`, re-run the checks against the new base and fix what they
+find; do not turn the requirement back on, because that trades a rare breakage for a permanent
+stall on the people the project is trying to attract.
+
 ## AI assistance
 
 Writing a patch with a model is allowed and does not need to be declared. Two things are
