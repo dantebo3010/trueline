@@ -7,7 +7,12 @@ fixtures. A figure whose corpus is not one of those does not belong here.
 
 ## 0.4.2
 
-- When no retrieval questions are scored, init and run explain how to add cross-note material instead of recommending a retriever.
+### A verdict when nothing was scored
+A corpus small enough to produce no scored questions used to print `recall@5 0.00 0/0 pass` and
+then recommend a retriever, which is two contradictions in a row: nothing was scored, and the
+advice was about the wrong thing. `init` and `run` now say there are no scored retrieval
+questions and name what the corpus needs (a subject stated in one note and discussed in another),
+which is the fix that actually applies.
 
 ### An accented word is folded before it is matched, and an old baseline needs a re-init
 `bm25.tokenize` matched with `[a-z0-9][a-z0-9'+#._-]*`, which is ASCII only, so every letter with
