@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from collections import Counter
 
 try:  # optional: numpy is not a dependency of the fast path, it is an accelerator
@@ -27,6 +28,10 @@ EDGE = ".,;:"
 
 
 def tokenize(text: str) -> list[str]:
+    # Fold accents before matching so Zürich contributes "zurich", never "z".
+    # Letters that NFKD leaves intact (e.g. ø and ß) remain outside TOKEN.
+    if not text.isascii():
+        text = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
     return [t.rstrip(EDGE) for t in TOKEN.findall(text.lower())]
 
 
