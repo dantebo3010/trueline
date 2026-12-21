@@ -20,40 +20,45 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import hashlib, json, subprocess, sys, tempfile
+          import collections, hashlib, json, subprocess, sys, tempfile
           from pathlib import Path
+          def h(s):
+              return hashlib.sha256(s.encode()).hexdigest()[:16]
           def dump(name, folder):
               state = Path(tempfile.mkdtemp()) / "state"
               r = subprocess.run([sys.executable, "trueline", "--state", str(state), "init", "--folder", str(folder)], capture_output=True, text=True)
-              print(name, "init rc", r.returncode, r.stdout[-500:], r.stderr[-500:])
-              for p in sorted(x for x in state.rglob("*") if x.is_file()):
-                  raw = p.read_bytes()
-                  b = raw.replace(bytes([13, 10]), bytes([10]))
-                  print(name, "STATE", p.relative_to(state).as_posix(), len(b), raw.count(13), hashlib.sha256(b).hexdigest()[:16])
-              q = state / "questions.jsonl"
-              if q.exists():
-                  for i, line in enumerate(q.read_text(errors="replace").splitlines()):
-                      print(name, "QLEN", i, len(line), hashlib.sha256(line.encode()).hexdigest()[:12], repr(line[-30:]))
-              d = state / "documents.jsonl"
-              if d.exists():
-                  lines = d.read_text(errors="replace").splitlines()
-                  print(name, "DOCS", len(lines))
-                  for i, line in enumerate(lines):
-                      o = json.loads(line)
-                      print(name, "DOCLINE", i, o.get("id"), o.get("date"), repr(o.get("title")), len(o.get("text", "")), o.get("text", "").count(chr(13)))
+              print(name, "init rc", r.returncode, r.stdout[-300:], r.stderr[-300:])
+              qs = [json.loads(x) for x in (state / "questions.jsonl").read_text().splitlines() if x.strip()]
+              print(name, "NQUESTIONS", len(qs))
+              keys = sorted({k for q in qs for k in q})
+              for k in keys:
+                  vals = [json.dumps(q.get(k), sort_keys=True) for q in qs]
+                  print(name, "FIELD", k, sum(len(v) for v in vals), h(chr(10).join(vals)))
+              base = json.loads((state / "baseline.json").read_text())
+              print(name, "BASEKEYS", sorted(base))
+              for k in sorted(base):
+                  v = base[k]
+                  if not isinstance(v, (dict, list)):
+                      print(name, "BASE", k, v)
+              pq = base.get("per_question") or base.get("questions") or []
+              print(name, "PERQ type", type(pq).__name__, len(pq) if hasattr(pq, "__len__") else pq)
+              if isinstance(pq, list) and pq:
+                  print(name, "PERQ0", json.dumps(pq[0], sort_keys=True)[:500])
+                  fails = [x for x in pq if isinstance(x, dict) and not x.get("passed", x.get("pass", x.get("ok", True)))]
+                  print(name, "FAILS", len(fails), [x.get("id") or x.get("question_id") for x in fails])
+                  for x in fails:
+                      print(name, "FAILROW", json.dumps(x, sort_keys=True)[:800])
+              docs = [json.loads(x) for x in (state / "corpus" / "documents.jsonl").read_text().splitlines() if x.strip()]
+              print(name, "NDOCS", len(docs))
+              for k in sorted({k for d in docs for k in d}):
+                  vals = [json.dumps(d.get(k), sort_keys=True) for d in docs]
+                  print(name, "DOCFIELD", k, sum(len(v) for v in vals), h(chr(10).join(vals)))
           subprocess.run([sys.executable, "demo/make_demo.py"], check=True)
-          for p in sorted(Path("demo/corpus-v1").rglob("*")):
-              if p.is_file():
-                  raw = p.read_bytes()
-                  print("demo CORPUS", p.as_posix(), len(raw), raw.count(13))
           dump("demo", "demo/corpus-v1")
           try:
               from tools.make_hard import build
               hard = Path(tempfile.mkdtemp()) / "hard"
               build(hard)
-              for p in sorted(x for x in hard.rglob("*") if x.is_file()):
-                  raw = p.read_bytes()
-                  print("hard CORPUS", p.relative_to(hard).as_posix(), len(raw), raw.count(13), hashlib.sha256(raw.replace(bytes([13, 10]), bytes([10]))).hexdigest()[:16])
               dump("hard", hard)
           except Exception as e:
               print("hard error", repr(e))
