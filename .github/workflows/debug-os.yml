@@ -39,8 +39,8 @@ jobs:
               docs = [json.loads(x) for x in (state / "corpus" / "documents.jsonl").read_text().splitlines() if x.strip()]
               print(name, "NDOCS", len(docs), sorted(docs[0]))
               try:
-                  from trueline_gate.qgen import generate_questions
-                  qs2 = generate_questions(docs)
+                  from trueline_gate.qgen import generate
+                  qs2 = generate(docs)
                   sums(name, "INPROC", qs2)
               except Exception as e:
                   print(name, "inproc error", repr(e))
