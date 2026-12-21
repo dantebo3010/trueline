@@ -131,17 +131,17 @@ def ingest(vault: Path, out: Path, level: str = "L3") -> dict:
     docs: list[Doc] = []
     skipped: dict[str, list[str]] = {}
     for root, dirs, files in os.walk(vault):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
-        for name in files:
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+        for name in sorted(files):
             p = Path(root) / name
             if p.suffix.lower() not in SUFFIXES:
                 continue
             rel = p.relative_to(vault)
             raw, status = extract(p)
             if status != "ok":
-                skipped.setdefault(status, []).append(str(rel))
+                skipped.setdefault(status, []).append(rel.as_posix())
                 continue
-            meta, body = parse_frontmatter(raw)
+            meta, body = parse_frontmatter(chr(10).join(raw.splitlines()))
             body = body.strip()
             if not body:
                 continue  # empty shells carry no evidence
@@ -166,7 +166,7 @@ def ingest(vault: Path, out: Path, level: str = "L3") -> dict:
             docs.append(
                 Doc(
                     id=doc_id(rel),
-                    path=str(rel),
+                    path=rel.as_posix(),
                     source=src,
                     date=d.isoformat() if d else None,
                     date_confidence=conf,
@@ -180,7 +180,7 @@ def ingest(vault: Path, out: Path, level: str = "L3") -> dict:
             )
     docs.sort(key=lambda x: (x.date or "9999", x.path))
     out.mkdir(parents=True, exist_ok=True)
-    with (out / "documents.jsonl").open("w", encoding="utf-8") as fh:
+    with (out / "documents.jsonl").open("w", encoding="utf-8", newline="") as fh:
         for d in docs:
             fh.write(json.dumps(asdict(d), ensure_ascii=False) + "\n")
     for status, files in sorted(skipped.items()):
