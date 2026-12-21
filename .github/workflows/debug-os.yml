@@ -1,10 +1,7 @@
 name: debug-os
-
 on: [push, workflow_dispatch]
-
 permissions:
   contents: read
-
 jobs:
   debug:
     runs-on: ${{ matrix.os }}
@@ -23,78 +20,36 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import hashlib, subprocess, sys
+          import hashlib, json, subprocess, sys, tempfile
           from pathlib import Path
+          print("PY", sys.version)
+          try:
+              import numpy; print("NUMPY", numpy.__version__)
+          except Exception as e:
+              print("NUMPY none", e)
+          def dump(name, folder):
+              state = Path(tempfile.mkdtemp()) / "state"
+              r = subprocess.run([sys.executable, "trueline", "--state", str(state), "init", "--folder", str(folder)], capture_output=True, text=True)
+              print(name, "init rc", r.returncode)
+              print(r.stdout[-2000:]); print(r.stderr[-2000:])
+              for p in sorted(x for x in state.rglob("*") if x.is_file()):
+                  b = p.read_bytes().replace(b"\r\n", b"\n")
+                  print(name, "STATE", p.relative_to(state).as_posix(), len(b), hashlib.sha256(b).hexdigest()[:16])
+              for cand in ["baseline.json", "questions.jsonl", "documents.jsonl", "docs.jsonl"]:
+                  p = state / cand
+                  if p.exists():
+                      print(name, "FILE", cand)
+                      print(p.read_text(errors="replace")[:6000])
           subprocess.run([sys.executable, "demo/make_demo.py"], check=True)
-          for root in [Path("demo/corpus-v1"), Path("demo/corpus-v2"), Path("fixtures/quotes")]:
-              if not root.exists():
-                  print("MISSING", root); continue
-              for p in sorted(x for x in root.rglob("*") if x.is_file()):
-                  b = p.read_bytes()
-                  t = b.decode("utf-8", "replace").replace("\r\n", "\n")
-                  print("FILE", p.as_posix(), len(b), hashlib.sha1(b).hexdigest()[:12], hashlib.sha1(t.encode()).hexdigest()[:12])
-          PY
-          python tools/ceiling.py demo/corpus-v1 || true
-          python -m unittest tests.test_ceiling tests.test_hard -v || true
-      - name: hashseed zero
-        shell: bash
-        env:
-          PYTHONHASHSEED: "0"
-        run: python -m unittest tests.test_ceiling tests.test_hard -v || true
-      - name: repeat
-        shell: bash
-        run: python -m unittest tests.test_ceiling tests.test_hard -v || true
-      - name: introspect
-        shell: bash
-        run: |
-          python - <<'PY'
-          import hashlib, json, sys
-          sys.path.insert(0, "tools")
-          import ceiling
-          from trueline_gate import ingest, qgen
-          print("INGEST", [n for n in dir(ingest) if not n.startswith("_")])
-          print("QGEN", [n for n in dir(qgen) if not n.startswith("_")])
-          print("CEILING", [n for n in dir(ceiling) if not n.startswith("_")])
-          PY
-      - name: docs
-        shell: bash
-        run: |
-          python - <<'PY'
-          import hashlib, inspect, json, sys; from pathlib import Path
-          sys.path.insert(0, "tools")
-          import ceiling
-          from trueline_gate import ingest, qgen
-          print("SIG ingest", inspect.signature(ingest.ingest))
-          print("SIG generate", inspect.signature(qgen.generate))
-          print("SIG measure", inspect.signature(ceiling.measure))
-          docs = []
-          print("DOCS type", type(docs), len(docs) if hasattr(docs, "__len__") else "")
-          items = docs.items() if isinstance(docs, dict) else enumerate(docs)
-          for k, d in items:
-              s = json.dumps(d, sort_keys=True, default=str)
-              print("DOC", k, hashlib.sha1(s.encode()).hexdigest()[:12], s[:300])
-          print("MEASURE", ceiling.measure(Path("demo/corpus-v1")))
-          PY
-      - name: docs2
-        shell: bash
-        run: |
-          python - <<'PY'
-          import hashlib, json, sys, tempfile
-          from pathlib import Path
-          sys.path.insert(0, "tools")
-          import ceiling
-          from trueline_gate import ingest, qgen
-          out = Path(tempfile.mkdtemp()) / "docs.json"
-          print("STATS", ingest.ingest(Path("demo/corpus-v1"), out))
-          data = [json.loads(x) for x in (out / "documents.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
-          print("DATA", type(data), list(data)[:5] if isinstance(data, dict) else len(data))
-          docs = data["docs"] if isinstance(data, dict) and "docs" in data else data
-          for d in docs:
-              s = json.dumps(d, sort_keys=True, default=str)
-              print("DOC", hashlib.sha1(s.encode()).hexdigest()[:12], s[:400])
-          qs = qgen.generate(docs)
-          print("QUESTIONS", len(qs))
-          for q in qs:
-              print("Q", json.dumps(q, sort_keys=True, default=str)[:400])
-          print("MEASURE", ceiling.measure(Path("demo/corpus-v1")))
+          dump("demo", "demo/corpus-v1")
+          try:
+              from tools.make_hard import write_hard_corpus
+              hard = Path(tempfile.mkdtemp()) / "hard"
+              write_hard_corpus(hard)
+              for p in sorted(x for x in hard.rglob("*") if x.is_file()):
+                  b = p.read_bytes().replace(b"\r\n", b"\n")
+                  print("hard", "CORPUS", p.relative_to(hard).as_posix(), len(b), hashlib.sha256(b).hexdigest()[:16])
+              dump("hard", hard)
+          except Exception as e:
+              print("hard error", repr(e))
           PY
