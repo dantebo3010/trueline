@@ -269,6 +269,8 @@ The action passes `origin/<base branch>` automatically on pull requests, and fai
 
 ## Let the agent gate itself
 
+<!-- mcp-name: io.github.phanindrasai27/trueline (the official MCP Registry reads this line to prove the PyPI package is ours) -->
+
 The natural user of this is a coding agent: it changes a chunker and has no way to know whether that made retrieval worse. So four of the five verbs are MCP tools, and an agent can check before it opens a pull request.
 
 ```bash

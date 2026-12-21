@@ -6,6 +6,17 @@ numbers your change touches, or say in the pull request which claim is now stale
 that makes the tool more sophisticated without making it catch more real regressions is
 not an improvement, and the project would rather hear that than have it shipped.
 
+## Before you write code
+
+- A wrong verdict (a regression the gate missed, or a good change it failed) has its own
+  [issue form](https://github.com/phanindrasai27/trueline/issues/new/choose), and so does a
+  claim in this README that does not reproduce on your machine. Those two are the failures
+  this project exists to prevent, so they get asked about first.
+- A security problem goes to a private advisory, never a public issue: [SECURITY.md](SECURITY.md).
+- A question about using the tool belongs in
+  [Discussions](https://github.com/phanindrasai27/trueline/discussions), so the issue tracker
+  stays a list of defects.
+
 ## Running the tests
 
 ```bash
@@ -52,6 +63,63 @@ bare interpreter. numpy, fastembed and pypdf are optional and only widen what ru
 - If the change touches the question generator, regenerate `demo/transcript.txt` with a real
   run: it is quoted on the front page.
 - No network in tests, no keys, no sleeps longer than a second.
+
+## What gets rejected
+
+The bar is the first paragraph of this file, and these are the ways a change fails it:
+
+- **A dependency on the fast path.** `pip install trueline-gate` and `make demo-gate` work on a
+  bare interpreter with nothing installed. A library goes behind an extra, and the pure path
+  keeps working and stays tested against the fast one.
+- **More sophistication without a regression caught.** A better ranker that does not change a
+  verdict on a corpus where the gate is wrong today is not an improvement. Say which corpus,
+  and what the gate says before and after.
+- **A relaxed assertion.** If a number moved, the fix is the page or the code. A pull request
+  that loosens a test to make it pass will be closed; the failure message already quotes the
+  sentence it read.
+- **A refactor with no behaviour behind it.** Moving code around is fine inside a change that
+  fixes something. On its own it costs review time and cannot be verified.
+- **A claim nobody can run.** "Faster", "more accurate", "production-ready", without a
+  command that prints the number. This project's value is that its figures are checkable, so
+  an unchecked figure is a defect.
+- **A diff nobody can read in one sitting.** Small changes get merged; a large one waits for
+  someone with an hour to spare, which is usually nobody.
+
+## Good first issues
+
+[`good first issue`](https://github.com/phanindrasai27/trueline/labels/good%20first%20issue) is
+used for changes that are contained and have a test that can be written before the fix: a
+tokenizer that mishandles a character, a file format that is skipped without a word, a flag
+that does not exist yet. Each one names the file the change goes in and the command that
+proves it worked.
+
+Comment on the issue to claim it, so two people do not write the same patch. If you have not
+opened a pull request before, say so in the comment: that gets you more guidance, not less
+review.
+
+## How a change is reviewed
+
+One maintainer reads every pull request. Expect a reply within a few days, and expect the
+first reply to be about the measurement rather than the style: which corpus, what the gate
+said before, what it says after. A pull request that answers that up front usually takes one
+round.
+
+Merges are merge commits, never squash, so your commit stays yours. If a change is right but a
+number is stale, you will be asked to re-measure rather than have it fixed for you: the person
+who ran the command is the one who can say what it printed.
+
+## AI assistance
+
+Writing a patch with a model is allowed and does not need to be declared. Two things are
+required of it:
+
+- **You ran the checks.** `make test` and `make acceptance` on your machine, not a claim that
+  they would pass.
+- **You can explain the diff.** If a reviewer asks why a line is there, "the model wrote it" is
+  not an answer, and a change nobody can explain is a change nobody can maintain.
+
+Do not paste a measurement you did not run. A number in a pull request is a claim about your
+machine, and this repository is built on the idea that those are checkable.
 
 ## Where things are
 
