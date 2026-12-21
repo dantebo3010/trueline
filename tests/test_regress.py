@@ -73,7 +73,7 @@ class CommittedBaselineTest(unittest.TestCase):
     """The baseline this repo commits must be a fact about the corpus, not about a machine."""
 
     def test_it_records_no_backend_and_no_absolute_path(self) -> None:
-        baseline = json.loads((ROOT / "fixtures" / "baseline" / "baseline.json").read_text())
+        baseline = json.loads((ROOT / "fixtures" / "baseline" / "baseline.json").read_text(encoding="utf-8"))
         self.assertIsNone(baseline.get("embedder"),
                           "a committed baseline must not record a machine-specific backend")
         self.assertEqual(baseline.get("retriever"), "bm25")
@@ -135,8 +135,8 @@ class FixtureCountsTest(unittest.TestCase):
                                 "--folder", str(ROOT / "fixtures" / name), "--force"],
                                check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
                 questions = [json.loads(l) for l in
-                             (state / "questions.jsonl").read_text().splitlines() if l.strip()]
-                baseline = json.loads((state / "baseline.json").read_text())
+                             (state / "questions.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+                baseline = json.loads((state / "baseline.json").read_text(encoding="utf-8"))
                 self.assertEqual(baseline["docs"], want["documents"], name)
                 self.assertEqual(len(questions), want["questions"], name)
                 self.assertEqual(len(baseline["dev"]), want["dev"], name)
@@ -147,13 +147,13 @@ class ExpectedFixtureTest(unittest.TestCase):
     """fixtures/expected.json is a claim, and this is the check that keeps it one."""
 
     def test_the_recorded_numbers_are_the_numbers_the_tool_produces(self) -> None:
-        expected = json.loads((ROOT / "fixtures" / "expected.json").read_text())["expected"]
+        expected = json.loads((ROOT / "fixtures" / "expected.json").read_text(encoding="utf-8"))["expected"]
         state = ROOT / "tests" / ".trueline-expected"
         subprocess.run([sys.executable, str(ROOT / "trueline"), "--state", str(state), "init",
                         "--folder", str(ROOT / "fixtures" / "quotes"), "--force"],
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
         questions = [json.loads(l) for l in
-                     (state / "questions.jsonl").read_text().splitlines() if l.strip()]
+                     (state / "questions.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
         self.assertEqual(len(questions), expected["init"]["questions"])
 
         same = subprocess.run([sys.executable, str(ROOT / "trueline"), "--state", str(state), "gate",
@@ -191,7 +191,7 @@ class ReportAgreesWithTerminalTest(unittest.TestCase):
                                            "--report", str(html), *extra],
                                           cwd=ROOT, capture_output=True, text=True)
                 self.assertEqual(terminal.returncode, expected, terminal.stdout)
-                page = html.read_text()
+                page = html.read_text(encoding="utf-8")
                 said_failed = ">Failed<" in page
                 self.assertEqual(said_failed, expected == 1,
                                  "the page and the exit code disagree")
@@ -214,7 +214,7 @@ class ReportTest(unittest.TestCase):
                             "--report", str(html_path)],
                            cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        html = html_path.read_text()
+        html = html_path.read_text(encoding="utf-8")
         self.assertIn("Failed", html)
         self.assertIn("near-duplicate dilution", html)
         self.assertIn("dedupe on ingest", html)
@@ -224,7 +224,7 @@ class ReportTest(unittest.TestCase):
                         "--folder", str(DEMO / "corpus-v2"), "--fast",
                         "--report", str(md_path)],
                        cwd=ROOT, capture_output=True, text=True)
-        md = md_path.read_text()
+        md = md_path.read_text(encoding="utf-8")
         self.assertIn("trueline gate: failed", md)
         self.assertIn("- cause:", md)
         self.assertIn("- fix:", md)
@@ -364,7 +364,7 @@ class CoverageTest(unittest.TestCase):
         subprocess.run([sys.executable, str(ROOT / "trueline"), "--state", str(state), "init",
                         "--folder", str(notes)], check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
         questions = [json.loads(line) for line in
-                     (state / "questions.jsonl").read_text().splitlines() if line.strip()]
+                     (state / "questions.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
         sources = {s for q in questions for s in q.get("sources", [])}
         coverage = len(sources) / 200
         self.assertGreaterEqual(coverage, 0.40,
@@ -395,13 +395,13 @@ class NoteRemovedTest(unittest.TestCase):
                         "--folder", str(root / "notes")], check=True,
                        stdout=subprocess.DEVNULL, cwd=ROOT)
         questions = [json.loads(line) for line in
-                     (state / "questions.jsonl").read_text().splitlines() if line.strip()]
+                     (state / "questions.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
         target = next(q for q in questions if q["family"] == "lexical")
         source = target["sources"][0]
-        baseline = json.loads((state / "baseline.json").read_text())
+        baseline = json.loads((state / "baseline.json").read_text(encoding="utf-8"))
         path_by_id = {d["id"]: d["path"] for d in
                       (json.loads(line) for line in
-                       (state / "corpus" / "documents.jsonl").read_text().splitlines() if line.strip())}
+                       (state / "corpus" / "documents.jsonl").read_text(encoding="utf-8").splitlines() if line.strip())}
         (root / "notes" / path_by_id[source]).unlink()
 
         r = subprocess.run([sys.executable, str(ROOT / "trueline"), "--state", str(state), "gate",
@@ -420,12 +420,12 @@ class NoteRemovedTest(unittest.TestCase):
                         "--folder", str(root / "notes")], check=True,
                        stdout=subprocess.DEVNULL, cwd=ROOT)
         questions = [json.loads(line) for line in
-                     (state / "questions.jsonl").read_text().splitlines() if line.strip()]
+                     (state / "questions.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
         target = next(q for q in questions if q["family"] == "lexical")
         source = target["sources"][0]
         path_by_id = {d["id"]: d["path"] for d in
                       (json.loads(line) for line in
-                       (state / "corpus" / "documents.jsonl").read_text().splitlines() if line.strip())}
+                       (state / "corpus" / "documents.jsonl").read_text(encoding="utf-8").splitlines() if line.strip())}
         old = root / "notes" / path_by_id[source]
         old.rename(old.with_name("renamed-" + old.name))
 
@@ -445,7 +445,7 @@ class CountingAgreementTest(unittest.TestCase):
                         "--folder", str(DEMO / "corpus-v1"), "--force"],
                        check=True, stdout=subprocess.DEVNULL, cwd=ROOT)
         questions = [json.loads(line) for line in
-                     (state / "questions.jsonl").read_text().splitlines() if line.strip()]
+                     (state / "questions.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
         counts = [q for q in questions if q["family"] == "counting"]
         self.assertTrue(counts, "the demo corpus should produce counting questions")
         from trueline_gate import counting
