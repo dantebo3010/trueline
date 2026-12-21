@@ -26,7 +26,7 @@ class TinyCorpusTest(unittest.TestCase):
             (folder / "a.md").write_text("the retention is 121 days\n", encoding="utf-8")
             for verb in ("init", "run"):
                 result = subprocess.run(
-                    [str(ROOT / "trueline"), "--state", str(Path(tmp) / "state"),
+                    [sys.executable, str(ROOT / "trueline"), "--state", str(Path(tmp) / "state"),
                      verb, "--folder", str(folder)], check=True, capture_output=True, text=True)
                 self.assertIn("no scored retrieval questions", result.stdout)
                 self.assertIn("another note", result.stdout)
