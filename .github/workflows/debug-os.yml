@@ -75,3 +75,26 @@ jobs:
               print("DOC", k, hashlib.sha1(s.encode()).hexdigest()[:12], s[:300])
           print("MEASURE", ceiling.measure("demo/corpus-v1"))
           PY
+      - name: docs2
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, json, sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0, "tools")
+          import ceiling
+          from trueline_gate import ingest, qgen
+          out = Path(tempfile.mkdtemp()) / "docs.json"
+          print("STATS", ingest.ingest(Path("demo/corpus-v1"), out))
+          data = json.loads(out.read_text(encoding="utf-8"))
+          print("DATA", type(data), list(data)[:5] if isinstance(data, dict) else len(data))
+          docs = data["docs"] if isinstance(data, dict) and "docs" in data else data
+          for d in docs:
+              s = json.dumps(d, sort_keys=True, default=str)
+              print("DOC", hashlib.sha1(s.encode()).hexdigest()[:12], s[:400])
+          qs = qgen.generate(docs)
+          print("QUESTIONS", len(qs))
+          for q in qs:
+              print("Q", json.dumps(q, sort_keys=True, default=str)[:400])
+          print("MEASURE", ceiling.measure(Path("demo/corpus-v1")))
+          PY
