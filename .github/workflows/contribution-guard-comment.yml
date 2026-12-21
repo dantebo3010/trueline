@@ -11,7 +11,9 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  # write on contents as well: merging is a content operation, and the auto-merge mutation
+  # answers "Resource not accessible by integration" with pull-requests write alone.
+  contents: write
   pull-requests: write
 
 jobs:
