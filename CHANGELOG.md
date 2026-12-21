@@ -7,6 +7,20 @@ fixtures. A figure whose corpus is not one of those does not belong here.
 
 ## Unreleased
 
+### An accented word is folded before it is matched, and an old baseline needs a re-init
+`bm25.tokenize` matched with `[a-z0-9][a-z0-9'+#._-]*`, which is ASCII only, so every letter with
+a diacritic acted as a word separator: `Zürich` was indexed as `z` and `rich`, and a note saying
+`café` could not be found by a question saying `cafe`. The text is now normalized with NFKD and
+the combining marks are dropped before the same match runs, so `Zürich` contributes `zurich` and
+nothing else, `café` and `cafe` meet each other, and `node.js`, `1.5` and `c++` are untouched
+because they still go through the ASCII path. #23.
+
+That changes what a stored baseline means. Tokenization is part of how a question is scored, so a
+baseline recorded before this change ranks documents differently on the next `gate`, even though
+the corpus did not move. Re-run `trueline init --force` deliberately, in a commit of its own, so
+the new baseline is a decision someone made rather than a diff nobody read; the README's
+re-baseline paragraph is the one to follow.
+
 ### The bar is checked by a workflow now, not by a reply
 `tools/pr_guard.py` runs on every pull request and posts one comment naming what
 `CONTRIBUTING.md` still wants: a behaviour change with no test, a behaviour change with no
