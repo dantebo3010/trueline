@@ -60,7 +60,7 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import hashlib, inspect, json, sys
+          import hashlib, inspect, json, sys; from pathlib import Path
           sys.path.insert(0, "tools")
           import ceiling
           from trueline_gate import ingest, qgen
