@@ -180,7 +180,7 @@ def ingest(vault: Path, out: Path, level: str = "L3") -> dict:
             )
     docs.sort(key=lambda x: (x.date or "9999", x.path))
     out.mkdir(parents=True, exist_ok=True)
-    with (out / "documents.jsonl").open("w", encoding="utf-8") as fh:
+    with (out / "documents.jsonl").open("w", encoding="utf-8", newline=chr(10)) as fh:
         for d in docs:
             fh.write(json.dumps(asdict(d), ensure_ascii=False) + "\n")
     for status, files in sorted(skipped.items()):
