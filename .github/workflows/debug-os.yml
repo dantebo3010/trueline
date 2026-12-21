@@ -36,3 +36,11 @@ jobs:
           PY
           python tools/ceiling.py demo/corpus-v1 || true
           python -m unittest tests.test_ceiling tests.test_hard -v || true
+      - name: hashseed zero
+        shell: bash
+        env:
+          PYTHONHASHSEED: "0"
+        run: python -m unittest tests.test_ceiling tests.test_hard -v || true
+      - name: repeat
+        shell: bash
+        run: python -m unittest tests.test_ceiling tests.test_hard -v || true
