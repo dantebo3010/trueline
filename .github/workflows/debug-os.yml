@@ -20,23 +20,30 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
-          import hashlib, json, os, subprocess, sys, tempfile
+          import hashlib, json, subprocess, sys, tempfile
           from pathlib import Path
-          print("HASHRAND", sys.flags.hash_randomization, hash("trueline"), os.environ.get("PYTHONHASHSEED"))
           def h(s):
               return hashlib.sha256(s.encode()).hexdigest()[:16]
+          def sums(name, tag, qs):
+              for fam in sorted({q.get("family") for q in qs}):
+                  rows = [q for q in qs if q.get("family") == fam]
+                  for k in ["question", "answer"]:
+                      vals = [json.dumps(q.get(k), sort_keys=True) for q in rows]
+                      print(name, tag, fam, k, len(rows), sum(len(v) for v in vals), h(chr(10).join(vals)))
           def dump(name, folder):
               state = Path(tempfile.mkdtemp()) / "state"
               r = subprocess.run([sys.executable, "trueline", "--state", str(state), "init", "--folder", str(folder)], capture_output=True, text=True)
               print(name, "init rc", r.returncode, r.stdout[-200:])
               qs = [json.loads(x) for x in (state / "questions.jsonl").read_text().splitlines() if x.strip()]
-              for fam in sorted({q.get("family") for q in qs}):
-                  rows = [q for q in qs if q.get("family") == fam]
-                  for k in ["question", "answer", "sources", "id"]:
-                      vals = [json.dumps(q.get(k), sort_keys=True) for q in rows]
-                      print(name, "FAMILY", fam, k, len(rows), sum(len(v) for v in vals), h(chr(10).join(vals)))
-              for q in sorted(qs, key=lambda x: x.get("id", "")):
-                  print(name, "QROW", q.get("family"), q.get("id"), len(q.get("question", "")), len(q.get("answer", "")), h(q.get("question", "")), h(q.get("answer", "")))
+              sums(name, "INIT", qs)
+              docs = [json.loads(x) for x in (state / "corpus" / "documents.jsonl").read_text().splitlines() if x.strip()]
+              print(name, "NDOCS", len(docs), sorted(docs[0]))
+              try:
+                  from trueline_gate.qgen import generate_questions
+                  qs2 = generate_questions(docs)
+                  sums(name, "INPROC", qs2)
+              except Exception as e:
+                  print(name, "inproc error", repr(e))
           subprocess.run([sys.executable, "demo/make_demo.py"], check=True)
           dump("demo", "demo/corpus-v1")
           try:
