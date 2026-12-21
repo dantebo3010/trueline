@@ -108,6 +108,11 @@ Merges are merge commits, never squash, so your commit stays yours. If a change 
 number is stale, you will be asked to re-measure rather than have it fixed for you: the person
 who ran the command is the one who can say what it printed.
 
+Auto-merge is switched on for every pull request, and `contribution-guard` is one of the
+required checks. It posts one comment naming anything on the list above that the pull request is
+missing, and takes that comment back once nothing is missing. A pull request that passes every
+required check merges itself, so a red check is the only thing between a change and `main`.
+
 ## AI assistance
 
 Writing a patch with a model is allowed and does not need to be declared. Two things are
