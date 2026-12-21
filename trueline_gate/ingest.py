@@ -116,7 +116,7 @@ def source_for(rel: Path, meta: dict) -> str:
 
 
 def doc_id(rel: Path) -> str:
-    return "d" + hashlib.sha1(str(rel).encode("utf-8")).hexdigest()[:10]
+    return "d" + hashlib.sha1(rel.as_posix().encode("utf-8")).hexdigest()[:10]
 
 
 LEVEL_SOURCES = {
@@ -131,15 +131,15 @@ def ingest(vault: Path, out: Path, level: str = "L3") -> dict:
     docs: list[Doc] = []
     skipped: dict[str, list[str]] = {}
     for root, dirs, files in os.walk(vault):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
-        for name in files:
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+        for name in sorted(files):
             p = Path(root) / name
             if p.suffix.lower() not in SUFFIXES:
                 continue
             rel = p.relative_to(vault)
             raw, status = extract(p)
             if status != "ok":
-                skipped.setdefault(status, []).append(str(rel))
+                skipped.setdefault(status, []).append(rel.as_posix())
                 continue
             meta, body = parse_frontmatter(raw)
             body = body.strip()
@@ -166,7 +166,7 @@ def ingest(vault: Path, out: Path, level: str = "L3") -> dict:
             docs.append(
                 Doc(
                     id=doc_id(rel),
-                    path=str(rel),
+                    path=rel.as_posix(),
                     source=src,
                     date=d.isoformat() if d else None,
                     date_confidence=conf,
