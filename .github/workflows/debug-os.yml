@@ -86,7 +86,7 @@ jobs:
           from trueline_gate import ingest, qgen
           out = Path(tempfile.mkdtemp()) / "docs.json"
           print("STATS", ingest.ingest(Path("demo/corpus-v1"), out))
-          data = json.loads(out.read_text(encoding="utf-8"))
+          data = [json.loads(x) for x in (out / "documents.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
           print("DATA", type(data), list(data)[:5] if isinstance(data, dict) else len(data))
           docs = data["docs"] if isinstance(data, dict) and "docs" in data else data
           for d in docs:
