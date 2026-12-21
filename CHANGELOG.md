@@ -5,6 +5,23 @@ Xeon 8375C, 2 GB RAM, Python 3.10), on a corpus the repository can rebuild: the 
 from `demo/make_demo.py`, 4,000 and 50,000 documents from `tools/make_wide.py`, or the
 fixtures. A figure whose corpus is not one of those does not belong here.
 
+## 0.4.1
+
+### The registry marker this page claimed to carry
+The 0.3.0 entry below says the page carries the `mcp-name` line the official MCP Registry
+reads to prove ownership of a PyPI package. It did not: the line was never in this README, so
+a publish to the registry would have failed validation on the package. It is there now, with
+`server.json` beside it, and the version moves so the marker reaches PyPI inside a published
+README rather than only in the repository.
+
+### What this project rejects, and how a first patch gets in
+`CONTRIBUTING.md` now says what gets closed and why, how to claim a good first issue, what a
+review looks like and how long it takes, and what is expected of a model-assisted patch. Two
+issue forms join the two that existed, one for a crash and one for a proposal, and the issue
+chooser sends questions to Discussions and security reports to a private advisory.
+
+No behaviour changed in this release.
+
 ## 0.4.0
 
 ### The version moves, because 0.3.0 named two different wheels

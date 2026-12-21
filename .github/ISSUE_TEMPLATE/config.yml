@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A question about using it
+    url: https://github.com/phanindrasai27/trueline/discussions/categories/q-a
+    about: How to gate a particular corpus, which retriever to use, what a verdict means. Discussions keeps the issue tracker a list of defects.
+  - name: A security problem
+    url: https://github.com/phanindrasai27/trueline/security/advisories/new
+    about: Please report it privately rather than in a public issue. See SECURITY.md for what counts.

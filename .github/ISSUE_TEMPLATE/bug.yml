@@ -1,0 +1,65 @@
+name: Something crashed or printed the wrong thing
+description: A traceback, an error exit, or output that is not what the command should print
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a wrong *verdict* (a regression the gate missed, or a good change it failed)
+        there is a separate form: that is the failure this project exists to avoid, and it
+        asks different questions. This one is for crashes and errors.
+
+  - type: textarea
+    id: command
+    attributes:
+      label: The command you ran
+      description: Paste it exactly, with the folder and flags. If it came from a script, the relevant lines.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: What it printed
+      description: The whole traceback if there is one, or the last 30 lines. Please do not trim the error message.
+      render: shell
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `trueline --version`.
+      placeholder: trueline 0.4.1
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Python version and operating system
+      description: For example "Python 3.11.4 on macOS 14.2" or "Python 3.10 on Ubuntu 22.04, WSL".
+      placeholder: Python 3.11.4 on Ubuntu 22.04
+    validations:
+      required: true
+
+  - type: textarea
+    id: corpus
+    attributes:
+      label: What the corpus was
+      description: |
+        How many files, which formats, and anything unusual: a file with no date, a very large
+        note, a name with spaces or non-ASCII characters, a folder symlinked from somewhere
+        else. If you can share the folder, a link is more useful than a description.
+    validations:
+      required: false
+
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you already ruled out
+      description: A clean virtualenv, the same command on another folder, an older version that worked. Say "nothing yet" if that is the answer.
+    validations:
+      required: false

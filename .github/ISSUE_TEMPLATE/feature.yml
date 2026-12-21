@@ -1,0 +1,50 @@
+name: A change worth making
+description: Something the tool should do, starting with the regression it would catch
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The bar in this project is not "is this a good idea" but "does it catch a regression
+        that the gate misses today". A feature that makes the tool more sophisticated without
+        changing a verdict on a corpus where it is currently wrong has been turned down
+        before, and the first answer here is usually "which corpus".
+
+  - type: textarea
+    id: regression
+    attributes:
+      label: What regression would this catch that the gate misses today?
+      description: |
+        The strongest version of this is a corpus you can build: a change to it that a reader
+        would call a regression, and what the gate says about that change right now. If you
+        do not have one, say what you think it would look like and how it could be built.
+    validations:
+      required: true
+
+  - type: textarea
+    id: today
+    attributes:
+      label: What happens today
+      description: The command you run, and what it prints instead.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: cost
+    attributes:
+      label: What it would cost
+      description: |
+        A dependency (the fast path has none, and anything added goes behind an extra), a
+        slower gate, a new file format to maintain, a change to the baseline format that
+        would invalidate stored baselines. Say which of these it touches.
+    validations:
+      required: false
+
+  - type: textarea
+    id: measure
+    attributes:
+      label: How you would know it worked
+      description: The number or the verdict that would change, and the command that prints it.
+    validations:
+      required: false
