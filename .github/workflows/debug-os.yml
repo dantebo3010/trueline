@@ -56,3 +56,22 @@ jobs:
           print("QGEN", [n for n in dir(qgen) if not n.startswith("_")])
           print("CEILING", [n for n in dir(ceiling) if not n.startswith("_")])
           PY
+      - name: docs
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, inspect, json, sys
+          sys.path.insert(0, "tools")
+          import ceiling
+          from trueline_gate import ingest, qgen
+          print("SIG ingest", inspect.signature(ingest.ingest))
+          print("SIG generate", inspect.signature(qgen.generate))
+          print("SIG measure", inspect.signature(ceiling.measure))
+          docs = ingest.ingest("demo/corpus-v1")
+          print("DOCS type", type(docs), len(docs) if hasattr(docs, "__len__") else "")
+          items = docs.items() if isinstance(docs, dict) else enumerate(docs)
+          for k, d in items:
+              s = json.dumps(d, sort_keys=True, default=str)
+              print("DOC", k, hashlib.sha1(s.encode()).hexdigest()[:12], s[:300])
+          print("MEASURE", ceiling.measure("demo/corpus-v1"))
+          PY
