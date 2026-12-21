@@ -1,0 +1,38 @@
+name: debug-os
+
+on: [push, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: install
+        run: pip install ".[mcp,docs,fast]"
+      - name: diagnose
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, subprocess, sys
+          from pathlib import Path
+          subprocess.run([sys.executable, "demo/make_demo.py"], check=True)
+          for root in [Path("demo/corpus-v1"), Path("demo/corpus-v2"), Path("fixtures/quotes")]:
+              if not root.exists():
+                  print("MISSING", root); continue
+              for p in sorted(x for x in root.rglob("*") if x.is_file()):
+                  b = p.read_bytes()
+                  t = b.decode("utf-8", "replace").replace("\r\n", "\n")
+                  print("FILE", p.as_posix(), len(b), hashlib.sha1(b).hexdigest()[:12], hashlib.sha1(t.encode()).hexdigest()[:12])
+          PY
+          python tools/ceiling.py demo/corpus-v1 || true
+          python -m unittest tests.test_ceiling tests.test_hard -v || true
