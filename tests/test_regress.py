@@ -18,6 +18,23 @@ ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "demo"
 
 
+class TinyCorpusTest(unittest.TestCase):
+    def test_no_ranked_questions(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "notes"
+            folder.mkdir()
+            (folder / "a.md").write_text("the retention is 121 days\n", encoding="utf-8")
+            for verb in ("init", "run"):
+                result = subprocess.run(
+                    [str(ROOT / "trueline"), "--state", str(Path(tmp) / "state"),
+                     verb, "--folder", str(folder)], check=True, capture_output=True, text=True)
+                self.assertIn("no scored retrieval questions", result.stdout)
+                self.assertIn("another note", result.stdout)
+                self.assertNotIn("0/0 pass", result.stdout)
+                self.assertNotIn("nothing to fix", result.stdout)
+                self.assertNotIn("use bm25", result.stdout)
+
+
 class GateTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

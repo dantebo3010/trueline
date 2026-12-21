@@ -109,20 +109,20 @@ def _transcript(raw: str) -> str:
 
 
 def extract(path: Path) -> tuple[str, str]:
-    """Return (text, status). Status is "ok", "missing:pypdf", "empty", "too_big" or "error:<what>"."""
+    """Return (text, status). Status is "ok", "missing:pypdf", "empty", "too_big" "encoding" or "error:<what>"."""
     suffix = path.suffix.lower()
     try:
         if suffix in TEXT_SUFFIXES:
-            return path.read_text(encoding="utf-8", errors="replace"), "ok"
+            return path.read_text(encoding="utf-8"), "ok"
         if suffix in CODE_SUFFIXES:
             if path.stat().st_size > MAX_TEXT_BYTES:
                 return "", "too_big"
-            return path.read_text(encoding="utf-8", errors="replace"), "ok"
+            return path.read_text(encoding="utf-8"), "ok"
         if suffix in TRANSCRIPT_SUFFIXES:
-            text = _transcript(path.read_text(encoding="utf-8", errors="replace"))
+            text = _transcript(path.read_text(encoding="utf-8"))
             return text, "ok" if text else "empty"
         if suffix in HTML_SUFFIXES:
-            text = _html(path.read_text(encoding="utf-8", errors="replace"))
+            text = _html(path.read_text(encoding="utf-8"))
             return text, "ok" if text else "empty"
         if suffix == ".docx":
             text = _docx(path)
@@ -133,6 +133,8 @@ def extract(path: Path) -> tuple[str, str]:
             except ImportError:
                 return "", "missing:pypdf"
             return text, "ok" if text else "empty"
+    except UnicodeDecodeError:
+        return "", "encoding"
     except Exception as exc:
         return "", f"error:{type(exc).__name__}"
     return "", "error:unsupported"

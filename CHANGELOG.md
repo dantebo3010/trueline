@@ -5,7 +5,14 @@ Xeon 8375C, 2 GB RAM, Python 3.10), on a corpus the repository can rebuild: the 
 from `demo/make_demo.py`, 4,000 and 50,000 documents from `tools/make_wide.py`, or the
 fixtures. A figure whose corpus is not one of those does not belong here.
 
-## Unreleased
+## 0.4.2
+
+### A verdict when nothing was scored
+A corpus small enough to produce no scored questions used to print `recall@5 0.00 0/0 pass` and
+then recommend a retriever, which is two contradictions in a row: nothing was scored, and the
+advice was about the wrong thing. `init` and `run` now say there are no scored retrieval
+questions and name what the corpus needs (a subject stated in one note and discussed in another),
+which is the fix that actually applies.
 
 ### CI runs on Windows now, and the corpus digest no longer depends on the OS
 
@@ -25,6 +32,9 @@ the corpus did not move. Re-run `trueline init --force` deliberately, in a commi
 the new baseline is a decision someone made rather than a diff nobody read; the README's
 re-baseline paragraph is the one to follow.
 
+### Skipped folders
+Ingestion reports skipped hidden and symlinked directories with relative paths. Known exclusions such as .git remain quiet.
+
 ### The bar is checked by a workflow now, not by a reply
 `tools/pr_guard.py` runs on every pull request and posts one comment naming what
 `CONTRIBUTING.md` still wants: a behaviour change with no test, a behaviour change with no
@@ -37,6 +47,9 @@ taken back.
 A first-time contributor gets one welcome comment pointing at `CONTRIBUTING.md`, and auto-merge
 is switched on for every non-draft pull request, so a pull request that passes every required
 check merges itself with a merge commit.
+
+### Text encoding
+Text extraction reports invalid UTF-8 as an encoding skip instead of indexing replacement characters.
 
 ## 0.4.1
 

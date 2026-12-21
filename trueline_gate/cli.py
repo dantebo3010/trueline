@@ -35,8 +35,12 @@ def cmd_init(a) -> int:
     print(f"trueline init  {a.folder}")
     print(f"  {b['docs']} documents, {b['questions']} questions "
           f"({len(b['dev'])} dev, {len(b['sealed'])} sealed, split {b['split_digest']})")
+    if not any(s["n"] for s in res["scored"].values()):
+        print(f"  {regress.NO_RETRIEVAL}. {regress.MORE_NOTES}")
     for arm in res["scored"]:
         s = res["scored"][arm]
+        if not s["n"]:
+            continue
         print(f"  arm {arm}  recall@{b['k']} {_pct(s['recall@k'])}   {s['passed']}/{s['n']} pass")
     print(f"  baseline stored in {a.state}/baseline.json, digest {b['digest']}")
     print("\n  next: commit the baseline, then run `trueline gate` in CI")
@@ -54,6 +58,9 @@ def cmd_run(a) -> int:
         s = r["results"].get(arm)
         if not s:
             print(f"  {arm:<4} {name:<14} not run: pass --full with a local embedding model installed")
+            continue
+        if not s["n"]:
+            print(f"  {arm:<4} {name:<14} {regress.NO_RETRIEVAL}")
             continue
         fails = s["n"] - s["passed"]
         print(f"  {arm:<4} {name:<14} {_pct(s['recall@k']):>8}  {_pct(s.get('answer_in_topk')):>14}  "

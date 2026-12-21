@@ -131,7 +131,20 @@ def ingest(vault: Path, out: Path, level: str = "L3") -> dict:
     docs: list[Doc] = []
     skipped: dict[str, list[str]] = {}
     for root, dirs, files in os.walk(vault):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+        descend = []
+        for name in sorted(dirs):
+            if name in SKIP_DIRS:
+                continue
+            path = Path(root) / name
+            if path.is_symlink():
+                reason = "symlinked directory"
+            elif name.startswith("."):
+                reason = "hidden directory"
+            else:
+                descend.append(name)
+                continue
+            skipped.setdefault(reason, []).append(str(path.relative_to(vault).as_posix()))
+        dirs[:] = descend
         for name in sorted(files):
             p = Path(root) / name
             if p.suffix.lower() not in SUFFIXES:
@@ -184,7 +197,10 @@ def ingest(vault: Path, out: Path, level: str = "L3") -> dict:
         for d in docs:
             fh.write(json.dumps(asdict(d), ensure_ascii=False) + "\n")
     for status, files in sorted(skipped.items()):
-        if status == "missing:pypdf":
+        if status in ("hidden directory", "symlinked directory"):
+            label = status if len(files) == 1 else status[:-1] + "ies"
+            print(f"skipped {len(files)} {label} ({', '.join(files[:3])})", file=sys.stderr)
+        elif status == "missing:pypdf":
             print(f"skipped {len(files)} PDFs: install the docs extra, pip install 'trueline-gate[docs]'",
                   file=sys.stderr)
         else:
